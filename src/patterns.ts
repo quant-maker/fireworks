@@ -1,5 +1,5 @@
 // ============================================================
-// patterns.ts - 烟花爆炸样式（增强多色版）
+// patterns.ts - 烟花爆炸样式（3D 增强版：所有粒子含 z 轴速度）
 // ============================================================
 
 import { random, randomInt, randomHue } from './utils';
@@ -50,12 +50,14 @@ function colorSet(): { hue: number; hue2: number; hue3: number; mode: ColorMode 
   let hue2 = (hue + 60 + random(0, 120)) % 360;
   let hue3 = (hue2 + 60 + random(0, 120)) % 360;
 
-  // 确保颜色有足够对比度
   if (Math.abs(hue - hue2) < 30) hue2 = (hue + 90) % 360;
   if (Math.abs(hue2 - hue3) < 30) hue3 = (hue2 + 90) % 360;
 
   return { hue, hue2, hue3, mode };
 }
+
+/** 3D 深度缩放因子 - 控制 z 轴扩散程度 */
+const Z_SPREAD = 0.4;
 
 export function generateExplosion(
   pattern: PatternName,
@@ -86,17 +88,20 @@ export function generateExplosion(
 
 type Colors = { hue: number; hue2: number; hue3: number; mode: ColorMode };
 
-// ---- 圆形爆炸 ----
+// ---- 圆形爆炸 (3D 球形) ----
 function circlePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = randomInt(100, 150);
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + random(-0.1, 0.1);
+    // 3D 球面均匀分布
+    const theta = (Math.PI * 2 * i) / count + random(-0.1, 0.1);
+    const phi = Math.acos(random(-1, 1)); // 球面均匀
     const speed = random(2, 8);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-15, 15), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: random(85, 100), lightness: random(55, 75),
@@ -106,12 +111,11 @@ function circlePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       smoke: true,
     });
   }
-  // 中心闪光
   addFlashBurst(particles, cx, cy, 15, c.hue);
   return particles;
 }
 
-// ---- 星形 ----
+// ---- 星形 (3D) ----
 function starPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const points = pick([5, 6, 8]);
@@ -120,10 +124,12 @@ function starPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
     const angle = (Math.PI * 2 * i) / count;
     const pointAngle = angle * points;
     const r = 3 + 5 * Math.abs(Math.cos(pointAngle / 2));
+    const zSpread = random(-r, r) * Z_SPREAD;
     particles.push({
       x: cx, y: cy,
       vx: Math.cos(angle) * r,
       vy: Math.sin(angle) * r,
+      vz: zSpread,
       hue: c.hue + random(-15, 15), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 80),
@@ -136,7 +142,7 @@ function starPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 心形 ----
+// ---- 心形 (3D) ----
 function heartPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 180;
@@ -151,6 +157,7 @@ function heartPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
     particles.push({
       x: cx, y: cy,
       vx: hx * scale, vy: hy * scale,
+      vz: random(-2, 2) * Z_SPREAD,
       hue: h + random(-8, 8), hue2: h2, hue3: (h + 30) % 360,
       colorMode: useRed ? 'gradient' : c.mode,
       saturation: 100, lightness: random(55, 75),
@@ -163,7 +170,7 @@ function heartPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 瀑布/金雨 ----
+// ---- 瀑布/金雨 (3D) ----
 function waterfallPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 120;
@@ -175,6 +182,7 @@ function waterfallPattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
       x: cx, y: cy,
       vx: Math.cos(angle) * speed * 0.5,
       vy: Math.sin(angle) * speed * 0.3,
+      vz: random(-3, 3) * Z_SPREAD,
       hue: goldHue + random(-10, 10), hue2: goldHue + 20, hue3: goldHue - 10,
       colorMode: 'gradient',
       saturation: 100, lightness: random(60, 85),
@@ -187,17 +195,20 @@ function waterfallPattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
   return particles;
 }
 
-// ---- 双层爆炸 ----
+// ---- 双层爆炸 (3D) ----
 function doublePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const h2 = (c.hue + 180) % 360;
   const innerCount = 70;
   for (let i = 0; i < innerCount; i++) {
-    const angle = (Math.PI * 2 * i) / innerCount;
+    const theta = (Math.PI * 2 * i) / innerCount;
+    const phi = Math.acos(random(-1, 1));
     const speed = random(2, 4.5);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 75),
@@ -209,11 +220,14 @@ function doublePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   // 外层延迟
   const outerCount = 90;
   for (let i = 0; i < outerCount; i++) {
-    const angle = (Math.PI * 2 * i) / outerCount;
+    const theta = (Math.PI * 2 * i) / outerCount;
+    const phi = Math.acos(random(-1, 1));
     const speed = random(5, 8);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: h2 + random(-10, 10), hue2: (h2 + 60) % 360, hue3: c.hue,
       colorMode: 'dual',
       saturation: 100, lightness: random(55, 70),
@@ -226,16 +240,19 @@ function doublePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 闪烁星 ----
+// ---- 闪烁星 (3D) ----
 function twinklePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = randomInt(120, 160);
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + random(-0.1, 0.1);
+    const theta = (Math.PI * 2 * i) / count + random(-0.1, 0.1);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(1.5, 6);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-25, 25), hue2: c.hue2, hue3: c.hue3,
       colorMode: 'rainbow',
       saturation: random(80, 100), lightness: random(70, 90),
@@ -248,7 +265,7 @@ function twinklePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 螺旋 ----
+// ---- 螺旋 (3D) ----
 function spiralPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const arms = pick([2, 3, 4]);
@@ -260,10 +277,13 @@ function spiralPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
     const angle = baseAngle + t;
     const speed = 1.5 + (i / count) * 6;
     const spin = 0.4;
+    // 螺旋在 z 方向上也旋转
+    const zVel = Math.sin(t) * speed * Z_SPREAD * 0.5;
     particles.push({
       x: cx, y: cy,
       vx: Math.cos(angle) * speed + Math.cos(angle + Math.PI / 2) * spin,
       vy: Math.sin(angle) * speed + Math.sin(angle + Math.PI / 2) * spin,
+      vz: zVel,
       hue: (c.hue + (i / count) * 120) % 360,
       hue2: (c.hue2 + (i / count) * 60) % 360,
       colorMode: 'rainbow',
@@ -277,16 +297,19 @@ function spiralPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 菊花 ----
+// ---- 菊花 (3D 球形展开) ----
 function chrysanthemumPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 250;
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + random(-0.05, 0.05);
+    const theta = (Math.PI * 2 * i) / count + random(-0.05, 0.05);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(3, 9);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 80),
@@ -299,16 +322,18 @@ function chrysanthemumPattern(cx: number, cy: number, c: Colors): ParticleOption
   return particles;
 }
 
-// ---- 环形 ----
+// ---- 环形 (3D 环 + 球) ----
 function ringPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 90;
   const speed = random(4.5, 7);
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count;
+    // 环形粒子主要在 xy 平面，z 较小
     particles.push({
       x: cx, y: cy,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vz: random(-1, 1) * Z_SPREAD,
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 75),
@@ -319,11 +344,14 @@ function ringPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   }
   const innerCount = 40;
   for (let i = 0; i < innerCount; i++) {
-    const angle = (Math.PI * 2 * i) / innerCount;
+    const theta = (Math.PI * 2 * i) / innerCount;
+    const phi = Math.acos(random(-1, 1));
     const s = random(1, 3);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * s, vy: Math.sin(angle) * s,
+      vx: Math.sin(phi) * Math.cos(theta) * s,
+      vy: Math.sin(phi) * Math.sin(theta) * s,
+      vz: Math.cos(phi) * s * Z_SPREAD,
       hue: (c.hue + 60) % 360, hue2: c.hue2,
       colorMode: 'dual',
       saturation: 100, lightness: random(70, 90),
@@ -335,10 +363,9 @@ function ringPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 交叉 (Crossette) - 粒子到达一定位置后再次爆炸 ----
+// ---- 交叉 (Crossette) - 3D 二次爆炸 ----
 function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
-  // 第一波：少量大粒子
   const primaryCount = 16;
   for (let i = 0; i < primaryCount; i++) {
     const angle = (Math.PI * 2 * i) / primaryCount;
@@ -346,6 +373,7 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
     particles.push({
       x: cx, y: cy,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vz: random(-2, 2) * Z_SPREAD,
       hue: c.hue, hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(65, 80),
@@ -354,7 +382,7 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
       trail: true, smoke: true,
     });
   }
-  // 第二波：延迟后的密集小粒子，模拟二次爆炸
+  // 第二波：延迟后的密集小粒子
   for (let i = 0; i < primaryCount; i++) {
     const angle = (Math.PI * 2 * i) / primaryCount;
     const baseDist = 5;
@@ -362,12 +390,14 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
     const by = cy + Math.sin(angle) * baseDist * 12;
     const subCount = 12;
     for (let j = 0; j < subCount; j++) {
-      const subAngle = (Math.PI * 2 * j) / subCount + random(-0.2, 0.2);
+      const subTheta = (Math.PI * 2 * j) / subCount + random(-0.2, 0.2);
+      const subPhi = Math.acos(random(-1, 1));
       const subSpeed = random(2, 4);
       particles.push({
         x: bx, y: by,
-        vx: Math.cos(subAngle) * subSpeed,
-        vy: Math.sin(subAngle) * subSpeed,
+        vx: Math.sin(subPhi) * Math.cos(subTheta) * subSpeed,
+        vy: Math.sin(subPhi) * Math.sin(subTheta) * subSpeed,
+        vz: Math.cos(subPhi) * subSpeed * Z_SPREAD,
         hue: (c.hue + i * 20) % 360, hue2: c.hue2,
         colorMode: 'dual',
         saturation: 100, lightness: random(60, 80),
@@ -382,16 +412,19 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
   return particles;
 }
 
-// ---- 牡丹 (Peony) - 大朵饱满烟花 ----
+// ---- 牡丹 (Peony) - 3D 大朵饱满 ----
 function peonyPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 200;
   for (let i = 0; i < count; i++) {
-    const angle = random(0, Math.PI * 2);
+    const theta = random(0, Math.PI * 2);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(1, 8);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-20, 20), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: random(90, 100), lightness: random(55, 75),
@@ -404,17 +437,20 @@ function peonyPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 柳 (Willow) - 长条下垂 ----
+// ---- 柳 (Willow) - 3D 长条下垂 ----
 function willowPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 180;
   const goldHue = random(35, 55);
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + random(-0.05, 0.05);
+    const theta = (Math.PI * 2 * i) / count + random(-0.05, 0.05);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(3, 7);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: goldHue + random(-10, 10), hue2: goldHue + 30,
       colorMode: 'gradient',
       saturation: 100, lightness: random(65, 85),
@@ -427,16 +463,19 @@ function willowPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 冠 (Kamuro) - 致密金色长拖尾 ----
+// ---- 冠 (Kamuro) - 3D 致密金色长拖尾 ----
 function kamuroPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   const particles: ParticleOptions[] = [];
   const count = 300;
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + random(-0.08, 0.08);
+    const theta = (Math.PI * 2 * i) / count + random(-0.08, 0.08);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(2, 9);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue: c.hue + random(-5, 5), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(70, 90),
@@ -449,14 +488,17 @@ function kamuroPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
   return particles;
 }
 
-// ---- 辅助：中心闪光爆炸 ----
+// ---- 辅助：中心闪光爆炸 (3D) ----
 function addFlashBurst(particles: ParticleOptions[], cx: number, cy: number, count: number, hue: number): void {
   for (let i = 0; i < count; i++) {
-    const angle = random(0, Math.PI * 2);
+    const theta = random(0, Math.PI * 2);
+    const phi = Math.acos(random(-1, 1));
     const speed = random(1, 4);
     particles.push({
       x: cx, y: cy,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      vx: Math.sin(phi) * Math.cos(theta) * speed,
+      vy: Math.sin(phi) * Math.sin(theta) * speed,
+      vz: Math.cos(phi) * speed * Z_SPREAD,
       hue, saturation: 20, lightness: 95,
       colorMode: 'single',
       size: random(1, 3), life: random(0.1, 0.3),

@@ -1,8 +1,8 @@
 // ============================================================
-// particle.ts - 增强粒子系统：多色、光晕、火星、烟雾
+// particle.ts - 3D 粒子系统：多色、光晕、火星、烟雾
 // ============================================================
 
-import { hsl, lerp, random } from './utils';
+import { lerp, random } from './utils';
 
 /** 颜色模式 */
 export type ColorMode = 'single' | 'dual' | 'triple' | 'rainbow' | 'gradient';
@@ -12,6 +12,8 @@ export interface ParticleOptions {
   y: number;
   vx: number;
   vy: number;
+  /** z 轴速度 (3D 深度) */
+  vz?: number;
   /** 主色调 */
   hue: number;
   /** 第二色调（双色/三色模式） */
@@ -45,8 +47,10 @@ export interface ParticleOptions {
 export interface SparkData {
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   life: number;
   maxLife: number;
   size: number;
@@ -59,8 +63,10 @@ export interface SparkData {
 export class Particle {
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   hue: number;
   hue2: number;
   hue3: number;
@@ -91,8 +97,8 @@ export class Particle {
   delayTimer = 0;
   active = true;
 
-  // 拖尾
-  history: { x: number; y: number }[] = [];
+  // 拖尾（3D 历史位置）
+  history: { x: number; y: number; z: number }[] = [];
   maxHistory = 8;
 
   // 子火星收集（由外部读取）
@@ -105,8 +111,10 @@ export class Particle {
   constructor(opts: ParticleOptions) {
     this.x = opts.x;
     this.y = opts.y;
+    this.z = 0; // 初始 z=0，由爆炸模式设置
     this.vx = opts.vx;
     this.vy = opts.vy;
+    this.vz = opts.vz ?? 0;
     this.hue = opts.hue;
     this.hue2 = opts.hue2 ?? ((opts.hue + 120) % 360);
     this.hue3 = opts.hue3 ?? ((opts.hue + 240) % 360);
@@ -151,8 +159,8 @@ export class Particle {
       return;
     }
 
-    // 历史位置
-    this.history.push({ x: this.x, y: this.y });
+    // 历史位置 (3D)
+    this.history.push({ x: this.x, y: this.y, z: this.z });
     if (this.history.length > this.maxHistory) {
       this.history.shift();
     }
@@ -167,6 +175,7 @@ export class Particle {
         const factor = Math.min(1, (progress - 0.3) / 0.5);
         this.vx = lerp(this.vx, (tx - this.x) * 3, factor * 0.08);
         this.vy = lerp(this.vy, (ty - this.y) * 3, factor * 0.08);
+        this.vz = lerp(this.vz, -this.z * 3, factor * 0.08); // 收回 z 轴
         this.gravity = lerp(this.gravity, 0, factor);
       }
 
@@ -175,6 +184,7 @@ export class Particle {
         this.arrivedAtTarget = true;
         this.vx = 0;
         this.vy = 0;
+        this.vz = 0;
         this.gravity = 0;
       }
     }
@@ -182,9 +192,11 @@ export class Particle {
     // 物理
     this.vx *= this.friction;
     this.vy *= this.friction;
+    this.vz *= this.friction;
     this.vy += this.gravity;
     this.x += this.vx;
     this.y += this.vy;
+    this.z += this.vz;
 
     // 生命
     this.life -= dt;
@@ -234,7 +246,6 @@ export class Particle {
   private updateColor(lifeRatio: number): void {
     switch (this.colorMode) {
       case 'dual': {
-        // 从 hue 渐变到 hue2
         const t = 1 - lifeRatio;
         this.currentHue = this.lerpHue(this.hue, this.hue2, t);
         break;
@@ -253,7 +264,6 @@ export class Particle {
         break;
       }
       case 'gradient': {
-        // 亮度渐变，色调微转
         this.currentHue = (this.hue + (1 - lifeRatio) * 40) % 360;
         this.lightness = 80 * lifeRatio + 40 * (1 - lifeRatio);
         break;
@@ -264,7 +274,6 @@ export class Particle {
   }
 
   private lerpHue(h1: number, h2: number, t: number): number {
-    // 最短路径插值
     let diff = h2 - h1;
     if (diff > 180) diff -= 360;
     if (diff < -180) diff += 360;
@@ -275,8 +284,10 @@ export class Particle {
     this.pendingSparks.push({
       x: this.x,
       y: this.y,
+      z: this.z,
       vx: random(-0.8, 0.8),
       vy: random(-0.5, 1.5),
+      vz: random(-0.5, 0.5),
       life: random(0.2, 0.5),
       maxLife: 0.5,
       size: random(0.5, 1.2),
@@ -292,8 +303,10 @@ export class Particle {
       this.pendingSparks.push({
         x: this.x + random(-2, 2),
         y: this.y + random(-2, 2),
+        z: this.z + random(-1, 1),
         vx: random(-0.3, 0.3),
         vy: random(-0.8, -0.2),
+        vz: random(-0.2, 0.2),
         life: random(0.8, 1.5),
         maxLife: 1.5,
         size: random(3, 6),
@@ -302,56 +315,6 @@ export class Particle {
         lightness: 50,
         isSmoke: true,
       });
-    }
-  }
-
-  draw(ctx: CanvasRenderingContext2D): void {
-    if (!this.active || this.dead) return;
-
-    const h = this.currentHue;
-    const s = this.saturation;
-    const l = this.lightness;
-
-    // 绘制拖尾
-    if (this.history.length > 1) {
-      for (let i = 0; i < this.history.length; i++) {
-        const point = this.history[i];
-        const ratio = (i + 1) / this.history.length;
-        const a = this.alpha * ratio * 0.4;
-        const sz = this.size * ratio * 0.8;
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, sz, 0, Math.PI * 2);
-        ctx.fillStyle = hsl(h, s, l, a);
-        ctx.fill();
-      }
-    }
-
-    // 粒子本体
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    ctx.fillStyle = hsl(h, s, l, this.alpha);
-    ctx.fill();
-
-    // 内核亮点
-    if (this.alpha > 0.4 && this.size > 1) {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.size * 0.4, 0, Math.PI * 2);
-      ctx.fillStyle = hsl(h, Math.max(0, s - 40), Math.min(100, l + 30), this.alpha * 0.9);
-      ctx.fill();
-    }
-
-    // 外层光晕
-    if (this.alpha > 0.2 && this.size > 1.2) {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2);
-      ctx.fillStyle = hsl(h, s, l + 15, this.alpha * 0.08);
-      ctx.fill();
-
-      // 更大的柔和光晕
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.size * 5, 0, Math.PI * 2);
-      ctx.fillStyle = hsl(h, s, l + 20, this.alpha * 0.03);
-      ctx.fill();
     }
   }
 }

@@ -1,5 +1,5 @@
 // ============================================================
-// main.ts - 应用入口 V2：游戏系统 + 烟花秀 + 自由模式
+// main.ts - 应用入口 V3：WebGL/Three.js 渲染 + 游戏系统
 // ============================================================
 
 import { Firework } from './firework';
@@ -7,7 +7,6 @@ import { AutoLauncher } from './autoLauncher';
 import { textToParticles } from './textFirework';
 import {
   initAudio,
-  playIgnite,
   playLaunch,
   playExplosionWithCrackling,
   playFullSequence,
@@ -21,31 +20,23 @@ import type { PatternName } from './patterns';
 import { GameEngine } from './game';
 import type { GameState, HitGrade } from './game';
 import { FREE_SHOW_NAME } from './game';
+import { Renderer } from './renderer';
 
 // ============================================================
-// Canvas 初始化
+// Three.js 渲染器初始化
 // ============================================================
 
-const canvas = document.getElementById('fireworks') as HTMLCanvasElement;
-const ctx = canvas.getContext('2d')!;
+const renderer = new Renderer();
+renderer.mount(document.body);
 
-let width = 0;
-let height = 0;
-let dpr = 1;
+let width = renderer.width;
+let height = renderer.height;
 
-function resizeCanvas(): void {
-  dpr = window.devicePixelRatio || 1;
-  width = window.innerWidth;
-  height = window.innerHeight;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-resizeCanvas();
-window.addEventListener('resize', resizeCanvas);
+// 监听 resize 保持同步
+window.addEventListener('resize', () => {
+  width = renderer.width;
+  height = renderer.height;
+});
 
 // ============================================================
 // 状态
@@ -623,7 +614,6 @@ textInput.addEventListener('keydown', (e) => {
 
 function toggleFullscreen(): void {
   if (!document.fullscreenElement) {
-    // 进入全屏 - 兼容各浏览器
     const docEl = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void>;
       msRequestFullscreen?: () => void;
@@ -636,7 +626,6 @@ function toggleFullscreen(): void {
       docEl.msRequestFullscreen();
     }
   } else {
-    // 退出全屏
     const doc = document as Document & {
       webkitExitFullscreen?: () => Promise<void>;
       msExitFullscreen?: () => void;
@@ -651,7 +640,6 @@ function toggleFullscreen(): void {
   }
 }
 
-// 检查是否支持全屏 API，不支持则隐藏按钮
 const fullscreenSupported = !!(
   document.documentElement.requestFullscreen ||
   (document.documentElement as any).webkitRequestFullscreen
@@ -674,7 +662,6 @@ fullscreenMenuBtn.addEventListener('click', (e) => {
   toggleFullscreen();
 });
 
-// 全屏变化时更新菜单按钮文字
 document.addEventListener('fullscreenchange', updateFullscreenLabel);
 document.addEventListener('webkitfullscreenchange', updateFullscreenLabel);
 
@@ -726,118 +713,21 @@ function handleGameTap(clientX: number): void {
 // 用 flag 区分触摸和鼠标，避免重复触发
 let usingTouch = false;
 
-canvas.addEventListener('click', (e) => {
+// 事件绑定到 WebGL canvas
+const webglCanvas = renderer.domElement;
+
+webglCanvas.addEventListener('click', (e) => {
   if (usingTouch) return; // 触摸设备上忽略 click
   handleGameTap(e.clientX);
 });
 
-canvas.addEventListener('touchstart', (e) => {
+webglCanvas.addEventListener('touchstart', (e) => {
   usingTouch = true;
   e.preventDefault();
   for (let i = 0; i < e.touches.length; i++) {
     handleGameTap(e.touches[i].clientX);
   }
 }, { passive: false });
-
-// ============================================================
-// 星空背景
-// ============================================================
-
-interface Star {
-  x: number;
-  y: number;
-  size: number;
-  brightness: number;
-  twinkleSpeed: number;
-}
-
-const stars: Star[] = [];
-
-function initStars(): void {
-  stars.length = 0;
-  const count = Math.floor((width * height) / 3000);
-  for (let i = 0; i < count; i++) {
-    stars.push({
-      x: Math.random() * width,
-      y: Math.random() * height * 0.7,
-      size: Math.random() * 1.5 + 0.5,
-      brightness: Math.random() * 0.5 + 0.3,
-      twinkleSpeed: Math.random() * 2 + 1,
-    });
-  }
-}
-
-initStars();
-window.addEventListener('resize', initStars);
-
-function drawStars(time: number): void {
-  for (const star of stars) {
-    const alpha = star.brightness + 0.2 * Math.sin(time * star.twinkleSpeed);
-    ctx.beginPath();
-    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-    ctx.fill();
-  }
-}
-
-// ============================================================
-// 城市天际线（预渲染）
-// ============================================================
-
-let skylineCanvas: HTMLCanvasElement | null = null;
-
-function drawSkylineOnCtx(sCtx: CanvasRenderingContext2D): void {
-  const baseY = height - 30;
-  const buildingCount = Math.floor(width / 40);
-
-  let seed = 42;
-  function seededRandom(): number {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  }
-
-  for (let i = 0; i < buildingCount; i++) {
-    const bx = i * 40 + (seededRandom() * 10 - 5);
-    const bw = 20 + seededRandom() * 15;
-    const bh = 30 + seededRandom() * 90;
-
-    sCtx.fillStyle = 'rgba(15, 15, 30, 1)';
-    sCtx.fillRect(bx, baseY - bh, bw, bh + 30);
-
-    const windowRows = Math.floor(bh / 12);
-    const windowCols = Math.floor(bw / 8);
-    for (let row = 0; row < windowRows; row++) {
-      for (let col = 0; col < windowCols; col++) {
-        if (seededRandom() > 0.4) {
-          const wx = bx + 3 + col * 8;
-          const wy = baseY - bh + 4 + row * 12;
-          const warmth = seededRandom();
-          if (warmth > 0.5) {
-            sCtx.fillStyle = `rgba(255, 220, 100, ${0.3 + seededRandom() * 0.3})`;
-          } else {
-            sCtx.fillStyle = `rgba(180, 220, 255, ${0.2 + seededRandom() * 0.2})`;
-          }
-          sCtx.fillRect(wx, wy, 4, 6);
-        }
-      }
-    }
-  }
-
-  sCtx.fillStyle = 'rgba(10, 10, 20, 1)';
-  sCtx.fillRect(0, baseY, width, height - baseY);
-}
-
-function renderSkylineOnce(): void {
-  skylineCanvas = document.createElement('canvas');
-  skylineCanvas.width = width * dpr;
-  skylineCanvas.height = height * dpr;
-  const sCtx = skylineCanvas.getContext('2d')!;
-  sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawSkylineOnCtx(sCtx);
-}
-
-renderSkylineOnce();
-window.addEventListener('resize', renderSkylineOnce);
 
 // ============================================================
 // 主循环
@@ -864,9 +754,8 @@ function animate(currentTime: number): void {
   if (game.state === 'playing') {
     updateBeatRing(currentTime);
 
-    // 播放节拍提示音 - 在每个拍子时间点播放"哒"声
+    // 播放节拍提示音
     if (game.currentBeatIndex < game.beats.length) {
-      // 检查当前拍子及之前未播放的拍子
       for (let bi = lastTickedBeat + 1; bi <= game.currentBeatIndex && bi < game.beats.length; bi++) {
         if (currentTime >= game.beats[bi]) {
           playTick();
@@ -887,36 +776,35 @@ function animate(currentTime: number): void {
     }
   }
 
-  // 半透明覆盖实现拖尾效果
-  ctx.fillStyle = 'rgba(0, 0, 10, 0.2)';
-  ctx.fillRect(0, 0, width, height);
-
-  // 绘制星空
-  drawStars(time);
-
-  // 绘制天际线
-  if (skylineCanvas) {
-    ctx.drawImage(
-      skylineCanvas,
-      0, 0, skylineCanvas.width, skylineCanvas.height,
-      0, 0, width, height,
-    );
-  }
-
   // 自动发射（菜单背景或自由模式）
   if (autoLauncher.update(dt)) {
     launchFirework(autoLauncher.getRandomX(width));
   }
 
-  // 更新和绘制烟花
+  // ============================================================
+  // 提交所有烟花到渲染器
+  // ============================================================
+
+  renderer.beginParticles();
+  renderer.beginSparks();
+  renderer.beginRockets();
+
+  // 更新和提交烟花
   for (let i = fireworks.length - 1; i >= 0; i--) {
     const fw = fireworks[i];
     fw.update(dt);
-    fw.draw(ctx);
+    fw.submitToRenderer(renderer);
     if (fw.done) {
       fireworks.splice(i, 1);
     }
   }
+
+  renderer.endParticles();
+  renderer.endSparks();
+  renderer.endRockets();
+
+  // 渲染
+  renderer.render(time);
 }
 
 // ============================================================

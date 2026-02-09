@@ -1,5 +1,5 @@
 // ============================================================
-// textFirework.ts - 文字烟花
+// textFirework.ts - 文字烟花 (3D 版)
 // ============================================================
 
 import type { ParticleOptions } from './particle';
@@ -9,6 +9,7 @@ import { random, randomHue } from './utils';
  * 将文字转换为粒子目标坐标
  * 使用离屏 Canvas 渲染文字，采样像素点
  * 单行显示，自动缩放字号铺满屏幕宽度
+ * 粒子带有 z 轴随机速度，产生 3D 扩散效果后收回
  */
 export function textToParticles(
   text: string,
@@ -47,7 +48,7 @@ export function textToParticles(
   const pixels = imageData.data;
   const points: { x: number; y: number }[] = [];
 
-  // 每隔 step 像素采样一个点 - 大字号需要更密集的采样
+  // 每隔 step 像素采样一个点
   const step = Math.max(3, Math.floor(fontSize / 20));
 
   for (let y = 0; y < offscreen.height; y += step) {
@@ -80,6 +81,7 @@ export function textToParticles(
       y: 0,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
+      vz: random(-3, 3), // 3D 深度扩散
       hue: hue + random(-30, 30),
       saturation: 100,
       lightness: random(60, 80),
