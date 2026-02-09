@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>烟花大师</title>
+    <link rel="manifest" href="/manifest.json" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 100%; height: 100%; overflow: hidden; background: #000;
+        touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none;
+        -webkit-user-select: none;
+        overscroll-behavior: none; -webkit-overflow-scrolling: auto;
+        font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      }
+      canvas#fireworks { display: block; width: 100%; height: 100%; position: fixed; top: 0; left: 0; z-index: 1; }
+
+      /* ======== 所有 UI overlay ======== */
+      .overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        pointer-events: none; opacity: 0;
+        touch-action: none;
+      }
+      .overlay.hidden { opacity: 0; pointer-events: none !important; visibility: hidden; }
+      .overlay.active { opacity: 1; pointer-events: auto; visibility: visible; animation: fadeIn 0.3s ease; }
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+      /* ======== 主菜单 ======== */
+      #menu-overlay {
+        background: rgba(0,0,10,0.75); backdrop-filter: blur(8px);
+      }
+      #menu-overlay h1 {
+        font-size: 42px; color: #fff; margin-bottom: 8px;
+        text-shadow: 0 0 30px rgba(255,150,50,0.5), 0 0 60px rgba(255,100,0,0.3);
+      }
+      #menu-overlay .subtitle { color: rgba(255,255,255,0.5); font-size: 14px; margin-bottom: 30px; }
+
+      .menu-buttons { display: flex; flex-direction: column; gap: 12px; width: 260px; }
+      .menu-btn {
+        padding: 12px 20px; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
+        background: rgba(255,255,255,0.06); color: #fff; font-size: 16px; cursor: pointer;
+        transition: all 0.3s; text-align: center; pointer-events: auto;
+      }
+      .menu-btn:hover { background: rgba(255,150,50,0.25); border-color: rgba(255,150,50,0.5); }
+      .menu-btn:active { transform: scale(0.97); }
+
+      /* ======== 关卡选择 ======== */
+      #levels-overlay { background: rgba(0,0,10,0.8); backdrop-filter: blur(8px); }
+      #levels-overlay h2 { color: #fff; font-size: 28px; margin-bottom: 20px; }
+      .levels-grid {
+        display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+        max-width: 360px; width: 90%; max-height: 60vh; overflow-y: auto;
+        padding: 4px; pointer-events: auto;
+        touch-action: pan-y; -webkit-overflow-scrolling: touch;
+      }
+      .level-card {
+        padding: 14px; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+        background: rgba(255,255,255,0.05); cursor: pointer; transition: all 0.3s;
+        text-align: center;
+      }
+      .level-card:hover { background: rgba(255,150,50,0.2); border-color: rgba(255,150,50,0.4); }
+      .level-card.locked { opacity: 0.35; cursor: not-allowed; }
+      .level-card .level-name { color: #fff; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+      .level-card .level-diff { font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 6px; }
+      .level-card .level-stars { font-size: 16px; letter-spacing: 2px; }
+      .star-filled { color: #ffcc00; }
+      .star-empty { color: rgba(255,255,255,0.2); }
+
+      .back-btn {
+        margin-top: 20px; padding: 10px 30px; border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 10px; background: rgba(255,255,255,0.06); color: #fff;
+        font-size: 14px; cursor: pointer; pointer-events: auto; transition: all 0.2s;
+      }
+      .back-btn:hover { background: rgba(255,255,255,0.15); }
+
+      /* ======== 倒计时 ======== */
+      #countdown-overlay { background: rgba(0,0,10,0.5); }
+      .countdown-number {
+        font-size: 120px; font-weight: 900; color: #fff;
+        text-shadow: 0 0 40px rgba(255,150,50,0.8);
+        animation: countPulse 1s ease infinite;
+      }
+      @keyframes countPulse {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.2); }
+        100% { transform: scale(1); opacity: 0.8; }
+      }
+
+      /* ======== 游戏中 HUD ======== */
+      #game-hud {
+        position: fixed; top: 0; left: 0; width: 100%; z-index: 20;
+        padding: 12px 20px; display: flex; justify-content: space-between; align-items: flex-start;
+        pointer-events: none; transition: opacity 0.3s;
+      }
+      #game-hud.hidden { opacity: 0; }
+      .hud-left, .hud-right { display: flex; flex-direction: column; gap: 4px; }
+      .hud-score { color: #fff; font-size: 28px; font-weight: 700; text-shadow: 0 0 10px rgba(255,150,50,0.5); }
+      .hud-combo { color: #ffcc00; font-size: 18px; font-weight: 600; }
+      .hud-label { color: rgba(255,255,255,0.5); font-size: 12px; }
+      .hud-progress { color: rgba(255,255,255,0.6); font-size: 14px; }
+
+      /* 拍子提示环 */
+      #beat-ring {
+        position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+        width: 120px; height: 120px; border-radius: 50%;
+        border: 4px solid rgba(255,255,255,0.3); z-index: 15;
+        display: flex; align-items: center; justify-content: center;
+        pointer-events: none; transition: opacity 0.3s;
+      }
+      #beat-ring.hidden { opacity: 0; }
+      #beat-ring-inner {
+        width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.3);
+        transition: all 0.1s;
+      }
+
+      /* 击打反馈 */
+      #hit-feedback {
+        position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+        font-size: 32px; font-weight: 900; z-index: 25; pointer-events: none;
+        opacity: 0; transition: none;
+      }
+      #hit-feedback.show {
+        opacity: 1; animation: hitPop 0.6s ease forwards;
+      }
+      @keyframes hitPop {
+        0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+        20% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+        100% { transform: translate(-50%, -60%) scale(1); opacity: 0; }
+      }
+      .grade-perfect { color: #ffcc00; text-shadow: 0 0 20px rgba(255,200,0,0.8); }
+      .grade-great { color: #44ff88; text-shadow: 0 0 15px rgba(68,255,136,0.6); }
+      .grade-good { color: #44aaff; text-shadow: 0 0 10px rgba(68,170,255,0.5); }
+      .grade-miss { color: #ff4466; text-shadow: 0 0 10px rgba(255,68,102,0.5); }
+
+      /* ======== 结果画面 ======== */
+      #result-overlay { background: rgba(0,0,10,0.8); backdrop-filter: blur(10px); }
+      .result-box {
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 20px; padding: 30px 40px; text-align: center; max-width: 320px;
+        width: 90%;
+      }
+      .result-title { color: #fff; font-size: 24px; font-weight: 700; margin-bottom: 12px; }
+      .result-stars { font-size: 36px; letter-spacing: 6px; margin-bottom: 16px; }
+      .result-score { color: #ffcc00; font-size: 36px; font-weight: 900; margin-bottom: 8px; }
+      .result-details { color: rgba(255,255,255,0.6); font-size: 13px; line-height: 1.8; margin-bottom: 20px; }
+      .result-details span { font-weight: 600; }
+      .result-buttons { display: flex; gap: 10px; justify-content: center; }
+      .result-btn {
+        padding: 10px 24px; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+        background: rgba(255,255,255,0.06); color: #fff; font-size: 14px;
+        cursor: pointer; pointer-events: auto; transition: all 0.2s;
+      }
+      .result-btn:hover { background: rgba(255,150,50,0.25); border-color: rgba(255,150,50,0.5); }
+      .result-btn.primary { background: rgba(255,150,50,0.3); border-color: rgba(255,150,50,0.5); }
+      .unlocked-msg {
+        margin-top: 12px; padding: 8px 16px; border-radius: 8px;
+        background: rgba(255,200,0,0.15); border: 1px solid rgba(255,200,0,0.3);
+        color: #ffcc00; font-size: 13px;
+      }
+
+      /* ======== 烟花秀选择 ======== */
+      #shows-overlay { background: rgba(0,0,10,0.8); backdrop-filter: blur(8px); }
+      #shows-overlay h2 { color: #fff; font-size: 28px; margin-bottom: 20px; }
+      .shows-list {
+        display: flex; flex-direction: column; gap: 10px;
+        max-width: 320px; width: 90%; max-height: 50vh; overflow-y: auto;
+        pointer-events: auto;
+        touch-action: pan-y; -webkit-overflow-scrolling: touch;
+      }
+      .show-item {
+        padding: 14px 18px; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+        background: rgba(255,255,255,0.05); cursor: pointer; transition: all 0.3s;
+        text-align: left;
+      }
+      .show-item:hover { background: rgba(255,150,50,0.2); border-color: rgba(255,150,50,0.4); }
+      .show-item.locked { opacity: 0.35; cursor: not-allowed; }
+      .show-item .show-name { color: #fff; font-size: 15px; font-weight: 600; }
+      .show-item .show-lock { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+      /* ======== 自由模式控制 ======== */
+      #free-controls {
+        position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+        display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+        background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+        border-radius: 24px; border: 1px solid rgba(255,255,255,0.15);
+        z-index: 100; flex-wrap: wrap; justify-content: center;
+        transition: opacity 0.3s;
+      }
+      #free-controls.hidden { opacity: 0; pointer-events: none; }
+      #free-controls button, #free-controls input[type="text"] {
+        padding: 6px 14px; border: 1px solid rgba(255,255,255,0.3); border-radius: 16px;
+        background: rgba(255,255,255,0.08); color: #fff; font-size: 13px;
+        cursor: pointer; transition: all 0.2s; white-space: nowrap;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #free-controls button:hover { background: rgba(255,255,255,0.2); }
+      #free-controls button.active { background: rgba(255,150,50,0.5); border-color: rgba(255,150,50,0.7); }
+      #free-controls input[type="text"] { width: 100px; outline: none; cursor: text; }
+      #free-controls input[type="text"]::placeholder { color: rgba(255,255,255,0.4); }
+      #free-controls input[type="text"]:focus { border-color: rgba(255,150,50,0.7); background: rgba(255,255,255,0.12); }
+
+      /* 烟花秀进行中 */
+      #show-banner {
+        position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+        color: #fff; font-size: 20px; font-weight: 600; z-index: 20;
+        text-shadow: 0 0 20px rgba(255,150,50,0.5); pointer-events: none;
+        transition: opacity 0.5s;
+      }
+      #show-banner.hidden { opacity: 0; }
+
+      /* ======== 浮动返回按钮（秀/游戏中） ======== */
+      #float-back {
+        position: fixed; top: 16px; left: 16px; z-index: 30;
+        padding: 8px 16px; border: 1px solid rgba(255,255,255,0.25); border-radius: 20px;
+        background: rgba(0,0,0,0.4); backdrop-filter: blur(6px);
+        color: rgba(255,255,255,0.7); font-size: 13px; cursor: pointer;
+        pointer-events: auto; transition: opacity 0.3s, background 0.2s;
+      }
+      #float-back:hover { background: rgba(255,100,50,0.4); color: #fff; }
+      #float-back.hidden { opacity: 0; pointer-events: none; }
+
+      /* ======== Toast 提示 ======== */
+      #toast {
+        position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+        padding: 10px 24px; border-radius: 12px;
+        background: rgba(255,100,50,0.85); color: #fff; font-size: 14px;
+        font-weight: 600; z-index: 200; pointer-events: none;
+        opacity: 0; transition: opacity 0.3s;
+        text-align: center; max-width: 80%;
+      }
+      #toast.show { opacity: 1; }
+
+      /* 锁定卡片摇动动画 */
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-6px); }
+        40% { transform: translateX(6px); }
+        60% { transform: translateX(-4px); }
+        80% { transform: translateX(4px); }
+      }
+      .shake { animation: shake 0.4s ease; }
+
+      /* ======== 全屏按钮 ======== */
+      #fullscreen-btn {
+        position: fixed; top: 16px; right: 16px; z-index: 200;
+        width: 40px; height: 40px; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,0.25);
+        background: rgba(0,0,0,0.4); backdrop-filter: blur(6px);
+        color: rgba(255,255,255,0.7); font-size: 18px;
+        cursor: pointer; pointer-events: auto;
+        display: flex; align-items: center; justify-content: center;
+        transition: opacity 0.3s, background 0.2s;
+        line-height: 1;
+      }
+      #fullscreen-btn:hover { background: rgba(255,100,50,0.4); color: #fff; }
+      #fullscreen-btn.hidden { opacity: 0; pointer-events: none; }
+      /* 全屏时按钮样式 */
+      #fullscreen-btn .fs-icon-enter,
+      #fullscreen-btn .fs-icon-exit { display: none; }
+      #fullscreen-btn .fs-icon-enter { display: block; }
+      :fullscreen #fullscreen-btn .fs-icon-enter,
+      :-webkit-full-screen #fullscreen-btn .fs-icon-enter { display: none; }
+      :fullscreen #fullscreen-btn .fs-icon-exit,
+      :-webkit-full-screen #fullscreen-btn .fs-icon-exit { display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="fireworks"></canvas>
+
+    <!-- 全屏切换按钮（右上角常驻） -->
+    <div id="fullscreen-btn" title="全屏模式">
+      <span class="fs-icon-enter">&#x26F6;</span>
+      <span class="fs-icon-exit">&#x2716;</span>
+    </div>
+
+    <!-- 主菜单 -->
+    <div id="menu-overlay" class="overlay active">
+      <h1>烟花大师</h1>
+      <div class="subtitle">Fireworks Master</div>
+      <div class="menu-buttons">
+        <div class="menu-btn" id="btn-challenge">节奏挑战</div>
+        <div class="menu-btn" id="btn-shows">烟花秀</div>
+        <div class="menu-btn" id="btn-freeplay">自由模式</div>
+        <div class="menu-btn" id="btn-fullscreen-menu" style="margin-top:8px; font-size:14px; opacity:0.7;">全屏观看</div>
+      </div>
+    </div>
+
+    <!-- 关卡选择 -->
+    <div id="levels-overlay" class="overlay hidden">
+      <h2>选择关卡</h2>
+      <div class="levels-grid" id="levels-grid"></div>
+      <button class="back-btn" id="levels-back">返回</button>
+    </div>
+
+    <!-- 倒计时 -->
+    <div id="countdown-overlay" class="overlay hidden">
+      <div class="countdown-number" id="countdown-number">3</div>
+      <div id="countdown-hint" style="color: rgba(255,255,255,0.7); font-size: 16px; margin-top: 20px;">跟着节拍点击屏幕!</div>
+    </div>
+
+    <!-- 游戏 HUD -->
+    <div id="game-hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-score" id="hud-score">0</div>
+        <div class="hud-combo" id="hud-combo"></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-progress" id="hud-progress">0 / 0</div>
+        <div class="hud-label" id="hud-level-name"></div>
+      </div>
+    </div>
+
+    <!-- 拍子环 -->
+    <div id="beat-ring" class="hidden">
+      <div id="beat-ring-inner"></div>
+    </div>
+    <div id="beat-hint" class="hidden" style="position:fixed; bottom:40px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,0.5); font-size:13px; z-index:15; pointer-events:none; text-align:center;">点击屏幕任意位置</div>
+
+    <!-- 击打反馈 -->
+    <div id="hit-feedback"></div>
+
+    <!-- 结果 -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="result-box">
+        <div class="result-title" id="result-title"></div>
+        <div class="result-stars" id="result-stars"></div>
+        <div class="result-score" id="result-score"></div>
+        <div class="result-details" id="result-details"></div>
+        <div class="unlocked-msg hidden" id="unlocked-msg"></div>
+        <div class="result-buttons">
+          <button class="result-btn" id="result-back">返回</button>
+          <button class="result-btn" id="result-watch">看烟花秀</button>
+          <button class="result-btn primary" id="result-retry">再来一次</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 烟花秀选择 -->
+    <div id="shows-overlay" class="overlay hidden">
+      <h2>烟花秀</h2>
+      <div class="shows-list" id="shows-list"></div>
+      <button class="back-btn" id="shows-back">返回</button>
+    </div>
+
+    <!-- 烟花秀进行中 banner -->
+    <div id="show-banner" class="hidden"></div>
+
+    <!-- 浮动返回按钮 -->
+    <div id="float-back" class="hidden">返回菜单</div>
+
+    <!-- Toast 提示 -->
+    <div id="toast"></div>
+
+    <!-- 自由模式控制 -->
+    <div id="free-controls" class="hidden">
+      <button id="btn-auto">自动</button>
+      <button id="btn-sound">音效: 开</button>
+      <input type="text" id="text-input" placeholder="输入文字..." maxlength="8" />
+      <button id="btn-text">文字烟花</button>
+      <button id="btn-menu">菜单</button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+    <script>
+      // 阻止所有默认触摸行为（防止浏览器手势/下拉刷新/双击缩放）
+      document.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('touchstart', function(e) {
+        if (e.touches.length > 1) e.preventDefault(); // 阻止多指缩放
+      }, { passive: false });
+      // 阻止双击缩放
+      var lastTouchEnd = 0;
+      document.addEventListener('touchend', function(e) {
+        var now = Date.now();
+        if (now - lastTouchEnd < 300) e.preventDefault();
+        lastTouchEnd = now;
+      }, { passive: false });
+    </script>
+  </body>
+</html>
