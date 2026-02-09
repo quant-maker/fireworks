@@ -194,93 +194,304 @@ export const LEVELS: Level[] = [
 /** 免费的欢迎烟花秀名称，始终解锁 */
 export const FREE_SHOW_NAME = '欢迎烟花';
 
-export function generateShow(showName: string, duration: number): FireworkShow {
+export function generateShow(showName: string, _duration: number): FireworkShow {
   const shows: Record<string, () => FireworkShow> = {
-    '欢迎烟花': () => makeShow('欢迎烟花', 12, ['circle', 'star', 'heart', 'chrysanthemum'], 10),
-    '星光点点': () => makeShow('星光点点', 10, ['circle', 'star'], 6),
-    '心花怒放': () => makeShow('心花怒放', 12, ['heart', 'ring', 'circle'], 8),
-    '金色瀑布': () => makeShow('金色瀑布', 15, ['waterfall', 'chrysanthemum', 'circle'], 10),
-    '双龙戏珠': () => makeShow('双龙戏珠', 15, ['double', 'spiral', 'star'], 12),
-    '满天星斗': () => makeShow('满天星斗', 18, ['peony', 'crossette', 'star', 'circle'], 15),
-    '银柳垂烟': () => makeShow('银柳垂烟', 18, ['willow', 'twinkle', 'chrysanthemum'], 14),
-    '冠冕之光': () => makeShow('冠冕之光', 20, ['kamuro', 'peony', 'chrysanthemum', 'double'], 18),
-    '终极烟花秀': () => makeFinalShow(),
+    '欢迎烟花': makeWelcomeShow,
+    '星光点点': makeStarlightShow,
+    '心花怒放': makeHeartBloomShow,
+    '金色瀑布': makeGoldenWaterfallShow,
+    '双龙戏珠': makeDragonShow,
+    '满天星斗': makeStarfieldShow,
+    '银柳垂烟': makeWillowShow,
+    '冠冕之光': makeCrownShow,
+    '终极烟花秀': makeFinalShow,
   };
 
   const gen = shows[showName];
-  return gen ? gen() : makeShow(showName, duration, ['circle', 'star'], 5);
+  return gen ? gen() : makeWelcomeShow();
 }
 
-function makeShow(name: string, duration: number, patterns: PatternName[], count: number): FireworkShow {
-  const fireworks: ShowFirework[] = [];
-  for (let i = 0; i < count; i++) {
-    fireworks.push({
-      time: (i / count) * duration * 0.85 + Math.random() * 0.5,
-      x: 0.15 + Math.random() * 0.7,
-      pattern: patterns[i % patterns.length],
-      hue: Math.random() * 360,
-    });
-  }
-  // 尾声大量齐射
-  const finaleCount = Math.floor(count * 0.6);
-  for (let i = 0; i < finaleCount; i++) {
-    fireworks.push({
-      time: duration * 0.85 + Math.random() * duration * 0.15,
-      x: 0.1 + Math.random() * 0.8,
-      pattern: patterns[Math.floor(Math.random() * patterns.length)],
-      hue: Math.random() * 360,
-    });
-  }
-  fireworks.sort((a, b) => a.time - b.time);
-  return { name, duration, fireworks };
+/** 辅助：生成一发烟花 */
+function fw(time: number, x: number, pattern: PatternName, hue?: number): ShowFirework {
+  return { time, x, pattern, hue };
 }
 
-function makeFinalShow(): FireworkShow {
-  const allPatterns: PatternName[] = [
-    'circle', 'star', 'heart', 'waterfall', 'double', 'twinkle',
-    'spiral', 'chrysanthemum', 'ring', 'crossette', 'peony', 'willow', 'kamuro',
+/** 辅助：左右对称发射 */
+function pair(time: number, offset: number, pattern: PatternName, hue?: number): ShowFirework[] {
+  return [
+    fw(time, 0.5 - offset, pattern, hue),
+    fw(time, 0.5 + offset, pattern, hue),
   ];
-  const duration = 30;
+}
+
+// ---- 欢迎烟花：轻松愉快的开场，各种样式轮番展示 ----
+function makeWelcomeShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 逐个展示：每隔 1.2 秒一发，左右交替
+  const showcase: PatternName[] = ['circle', 'star', 'heart', 'chrysanthemum', 'peony', 'ring'];
+  for (let i = 0; i < showcase.length; i++) {
+    fireworks.push(fw(i * 1.2, i % 2 === 0 ? 0.35 : 0.65, showcase[i], i * 55));
+  }
+  // 中段：对称双发
+  fireworks.push(...pair(8, 0.25, 'double', 30));
+  fireworks.push(...pair(9.5, 0.2, 'star', 200));
+  fireworks.push(...pair(11, 0.3, 'heart', 340));
+  // 结尾齐射
+  for (let i = 0; i < 6; i++) {
+    fireworks.push(fw(13 + i * 0.3, 0.15 + i * 0.14, showcase[i], i * 60));
+  }
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '欢迎烟花', duration: 16, fireworks };
+}
+
+// ---- 星光点点：小而密集的闪烁，像夜空中的星星 ----
+function makeStarlightShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 第一波：零星闪烁，随机位置
+  for (let i = 0; i < 8; i++) {
+    fireworks.push(fw(i * 0.8, 0.15 + Math.random() * 0.7, 'twinkle', 40 + Math.random() * 40));
+  }
+  // 第二波：加密，circle + twinkle 交替
+  for (let i = 0; i < 10; i++) {
+    const t = 7 + i * 0.5;
+    fireworks.push(fw(t, 0.1 + Math.random() * 0.8, i % 2 === 0 ? 'twinkle' : 'circle', 50 + Math.random() * 30));
+  }
+  // 高潮：满天星爆，短时间大量 twinkle
+  for (let i = 0; i < 12; i++) {
+    fireworks.push(fw(13 + i * 0.2, 0.1 + Math.random() * 0.8, 'twinkle', 30 + Math.random() * 60));
+  }
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '星光点点', duration: 17, fireworks };
+}
+
+// ---- 心花怒放：以心形为主题，浪漫的粉红色调 ----
+function makeHeartBloomShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 开场：中央一颗大心
+  fireworks.push(fw(0.5, 0.5, 'heart', 340));
+  // 双心对称
+  fireworks.push(...pair(2.5, 0.2, 'heart', 350));
+  // 三连心，从左到右
+  fireworks.push(fw(4.5, 0.25, 'heart', 330));
+  fireworks.push(fw(5.0, 0.50, 'heart', 340));
+  fireworks.push(fw(5.5, 0.75, 'heart', 350));
+  // 环绕装饰
+  fireworks.push(...pair(7, 0.3, 'ring', 300));
+  fireworks.push(fw(8.5, 0.5, 'heart', 345));
+  // 心形雨：密集下落
+  for (let i = 0; i < 8; i++) {
+    fireworks.push(fw(10 + i * 0.35, 0.15 + i * 0.1, 'heart', 330 + Math.random() * 30));
+  }
+  // 终章：对称心形 + 中央大心
+  fireworks.push(...pair(13.5, 0.25, 'heart', 350));
+  fireworks.push(...pair(13.5, 0.1, 'ring', 310));
+  fireworks.push(fw(14.5, 0.5, 'heart', 340));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '心花怒放', duration: 17, fireworks };
+}
+
+// ---- 金色瀑布：瀑布 + 菊花为主，暖金色调，从上往下层叠 ----
+function makeGoldenWaterfallShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  const gold = () => 35 + Math.random() * 15; // 金色色相范围
+  // 开场：三道瀑布并排
+  fireworks.push(fw(0.5, 0.25, 'waterfall', gold()));
+  fireworks.push(fw(1.0, 0.50, 'waterfall', gold()));
+  fireworks.push(fw(1.5, 0.75, 'waterfall', gold()));
+  // 瀑布间点缀菊花
+  fireworks.push(fw(3, 0.35, 'chrysanthemum', gold()));
+  fireworks.push(fw(3.8, 0.65, 'chrysanthemum', gold()));
+  // 五道瀑布齐下
+  for (let i = 0; i < 5; i++) {
+    fireworks.push(fw(5.5 + i * 0.3, 0.15 + i * 0.175, 'waterfall', gold()));
+  }
+  // 菊花对称
+  fireworks.push(...pair(8, 0.25, 'chrysanthemum', gold()));
+  fireworks.push(fw(9, 0.5, 'kamuro', gold()));
+  // 终章：瀑布墙
+  for (let i = 0; i < 7; i++) {
+    fireworks.push(fw(11 + i * 0.2, 0.1 + i * 0.13, 'waterfall', gold()));
+  }
+  // 最后一发大菊花
+  fireworks.push(fw(13.5, 0.5, 'chrysanthemum', gold()));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '金色瀑布', duration: 16, fireworks };
+}
+
+// ---- 双龙戏珠：左右对称编排，螺旋 + 双发为主，像两条龙交替 ----
+function makeDragonShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 左龙：从左向中
+  fireworks.push(fw(0.5, 0.15, 'spiral', 120));
+  fireworks.push(fw(1.3, 0.25, 'spiral', 130));
+  fireworks.push(fw(2.1, 0.35, 'double', 140));
+  // 右龙：从右向中
+  fireworks.push(fw(0.5, 0.85, 'spiral', 200));
+  fireworks.push(fw(1.3, 0.75, 'spiral', 210));
+  fireworks.push(fw(2.1, 0.65, 'double', 220));
+  // 会合：中央珠
+  fireworks.push(fw(3.5, 0.5, 'star', 50));
+  // 交叉飞舞
+  fireworks.push(fw(5, 0.2, 'double', 130));
+  fireworks.push(fw(5, 0.8, 'double', 210));
+  fireworks.push(fw(6, 0.3, 'spiral', 140));
+  fireworks.push(fw(6, 0.7, 'spiral', 200));
+  fireworks.push(fw(7, 0.4, 'double', 150));
+  fireworks.push(fw(7, 0.6, 'double', 190));
+  // 快速交替
+  for (let i = 0; i < 6; i++) {
+    const t = 8.5 + i * 0.5;
+    fireworks.push(fw(t, i % 2 === 0 ? 0.25 : 0.75, 'spiral', i % 2 === 0 ? 130 : 210));
+  }
+  // 终章：对称齐射 + 中央大星
+  fireworks.push(...pair(12, 0.3, 'double', 150));
+  fireworks.push(...pair(12, 0.15, 'spiral', 180));
+  fireworks.push(fw(13, 0.5, 'star', 50));
+  fireworks.push(...pair(13.5, 0.2, 'double', 160));
+  fireworks.push(...pair(13.5, 0.35, 'spiral', 200));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '双龙戏珠', duration: 17, fireworks };
+}
+
+// ---- 满天星斗：crossette + peony 为主，彩虹色，满屏密集 ----
+function makeStarfieldShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 开场：彩虹七色依次升起
+  const rainbowHues = [0, 30, 60, 120, 200, 260, 310];
+  for (let i = 0; i < 7; i++) {
+    fireworks.push(fw(i * 0.7, 0.12 + i * 0.12, 'crossette', rainbowHues[i]));
+  }
+  // 中段：对称 peony 双发
+  fireworks.push(...pair(6, 0.2, 'peony', 0));
+  fireworks.push(...pair(7, 0.3, 'peony', 120));
+  fireworks.push(...pair(8, 0.15, 'crossette', 240));
+  // 密集交错
+  for (let i = 0; i < 8; i++) {
+    const t = 9.5 + i * 0.4;
+    const patterns: PatternName[] = ['crossette', 'peony', 'star', 'circle'];
+    fireworks.push(fw(t, 0.1 + Math.random() * 0.8, patterns[i % 4], (i * 45) % 360));
+  }
+  // 高潮：全屏齐射彩虹
+  for (let i = 0; i < 10; i++) {
+    fireworks.push(fw(13 + i * 0.15, 0.08 + i * 0.09, 'crossette', (i * 36) % 360));
+  }
+  fireworks.push(fw(15, 0.5, 'peony', 50));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '满天星斗', duration: 18, fireworks };
+}
+
+// ---- 银柳垂烟：willow 为主，优雅缓慢，银白+淡蓝色调 ----
+function makeWillowShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  const silver = () => 200 + Math.random() * 20; // 银蓝色相
+  // 缓慢开场：单发 willow，间隔长
+  fireworks.push(fw(1, 0.5, 'willow', silver()));
+  fireworks.push(fw(3, 0.3, 'willow', silver()));
+  fireworks.push(fw(5, 0.7, 'willow', silver()));
+  // 搭配 twinkle 做星光装饰
+  fireworks.push(fw(4, 0.5, 'twinkle', silver()));
+  fireworks.push(fw(6, 0.4, 'twinkle', silver()));
+  // 对称双柳
+  fireworks.push(...pair(7.5, 0.2, 'willow', silver()));
+  fireworks.push(fw(9, 0.5, 'chrysanthemum', silver()));
+  // 三柳并排
+  fireworks.push(fw(10.5, 0.25, 'willow', silver()));
+  fireworks.push(fw(10.8, 0.50, 'willow', silver()));
+  fireworks.push(fw(11.1, 0.75, 'willow', silver()));
+  // 点缀 twinkle
+  fireworks.push(fw(12, 0.35, 'twinkle', silver()));
+  fireworks.push(fw(12.3, 0.65, 'twinkle', silver()));
+  // 终章：五柳齐垂
+  for (let i = 0; i < 5; i++) {
+    fireworks.push(fw(14 + i * 0.25, 0.15 + i * 0.175, 'willow', silver()));
+  }
+  fireworks.push(fw(16, 0.5, 'willow', silver()));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '银柳垂烟', duration: 19, fireworks };
+}
+
+// ---- 冠冕之光：kamuro 为主，华丽庄重，金+紫色调 ----
+function makeCrownShow(): FireworkShow {
+  const fireworks: ShowFirework[] = [];
+  // 开场：中央 kamuro 大花冠
+  fireworks.push(fw(1, 0.5, 'kamuro', 45));
+  // 两侧 peony 护卫
+  fireworks.push(...pair(3, 0.25, 'peony', 280));
+  // 中央再来
+  fireworks.push(fw(5, 0.5, 'kamuro', 50));
+  // 对称 chrysanthemum 铺垫
+  fireworks.push(...pair(6.5, 0.2, 'chrysanthemum', 40));
+  fireworks.push(...pair(6.5, 0.35, 'double', 290));
+  // 三连 kamuro
+  fireworks.push(fw(8.5, 0.3, 'kamuro', 45));
+  fireworks.push(fw(9.0, 0.5, 'kamuro', 50));
+  fireworks.push(fw(9.5, 0.7, 'kamuro', 55));
+  // 华丽交错
+  fireworks.push(...pair(11, 0.15, 'peony', 285));
+  fireworks.push(...pair(11.5, 0.3, 'kamuro', 48));
+  fireworks.push(fw(12.5, 0.5, 'double', 280));
+  // 终章：全屏 kamuro 齐放
+  for (let i = 0; i < 5; i++) {
+    fireworks.push(fw(14 + i * 0.3, 0.15 + i * 0.175, 'kamuro', 40 + i * 5));
+  }
+  fireworks.push(...pair(15.5, 0.2, 'peony', 290));
+  fireworks.push(fw(16, 0.5, 'kamuro', 50));
+  fireworks.sort((a, b) => a.time - b.time);
+  return { name: '冠冕之光', duration: 19, fireworks };
+}
+
+// ---- 终极烟花秀：集大成，所有样式，四段式高潮叙事 ----
+function makeFinalShow(): FireworkShow {
   const fireworks: ShowFirework[] = [];
 
-  // 开场：缓慢单发
-  for (let i = 0; i < 5; i++) {
-    fireworks.push({
-      time: i * 1.5, x: 0.3 + Math.random() * 0.4,
-      pattern: allPatterns[i % allPatterns.length],
-      hue: i * 60,
-    });
-  }
-  // 中段：双发、三发
-  for (let i = 0; i < 15; i++) {
-    fireworks.push({
-      time: 8 + i * 0.8 + Math.random() * 0.3,
-      x: 0.15 + Math.random() * 0.7,
-      pattern: allPatterns[Math.floor(Math.random() * allPatterns.length)],
-      hue: Math.random() * 360,
-    });
-  }
-  // 高潮：快速齐射
-  for (let i = 0; i < 25; i++) {
-    fireworks.push({
-      time: 20 + i * 0.25 + Math.random() * 0.15,
-      x: 0.1 + Math.random() * 0.8,
-      pattern: allPatterns[Math.floor(Math.random() * allPatterns.length)],
-      hue: Math.random() * 360,
-    });
-  }
-  // 尾声：心形收尾
-  for (let i = 0; i < 5; i++) {
-    fireworks.push({
-      time: 27 + i * 0.5,
-      x: 0.3 + i * 0.1,
-      pattern: 'heart',
-      hue: 350,
-    });
+  // === 第一章：序幕 (0-8s) - 缓慢单发，逐个展示 ===
+  const intro: PatternName[] = ['circle', 'star', 'heart', 'chrysanthemum'];
+  for (let i = 0; i < intro.length; i++) {
+    fireworks.push(fw(i * 2, 0.3 + (i % 2) * 0.4, intro[i], i * 80));
   }
 
+  // === 第二章：发展 (8-16s) - 对称双发，节奏加快 ===
+  fireworks.push(...pair(8, 0.2, 'peony', 0));
+  fireworks.push(...pair(9.2, 0.25, 'crossette', 60));
+  fireworks.push(...pair(10.4, 0.3, 'double', 120));
+  fireworks.push(...pair(11.6, 0.2, 'spiral', 180));
+  fireworks.push(...pair(12.8, 0.25, 'ring', 240));
+  fireworks.push(...pair(14, 0.3, 'kamuro', 300));
+  // 中间穿插单发装饰
+  fireworks.push(fw(9.8, 0.5, 'twinkle', 50));
+  fireworks.push(fw(12.2, 0.5, 'twinkle', 200));
+
+  // === 第三章：高潮 (16-24s) - 密集齐射，快速交替 ===
+  const allP: PatternName[] = [
+    'circle', 'star', 'heart', 'waterfall', 'double',
+    'spiral', 'chrysanthemum', 'crossette', 'peony', 'willow', 'kamuro',
+  ];
+  for (let i = 0; i < 20; i++) {
+    const t = 16 + i * 0.35;
+    fireworks.push(fw(t, 0.1 + Math.random() * 0.8, allP[i % allP.length], (i * 33) % 360));
+  }
+  // 两轮三连齐射
+  fireworks.push(fw(23, 0.25, 'waterfall', 40));
+  fireworks.push(fw(23, 0.50, 'waterfall', 45));
+  fireworks.push(fw(23, 0.75, 'waterfall', 50));
+  fireworks.push(fw(24, 0.2, 'kamuro', 40));
+  fireworks.push(fw(24, 0.5, 'kamuro', 45));
+  fireworks.push(fw(24, 0.8, 'kamuro', 50));
+
+  // === 第四章：尾声 (25-30s) - 心形收尾，温馨结束 ===
+  // 对称心形从外向内
+  fireworks.push(...pair(25.5, 0.35, 'heart', 340));
+  fireworks.push(...pair(26.5, 0.2, 'heart', 345));
+  fireworks.push(fw(27.5, 0.5, 'heart', 350));
+  // 最后的满屏齐射
+  for (let i = 0; i < 8; i++) {
+    fireworks.push(fw(28.5 + i * 0.12, 0.1 + i * 0.11, allP[i % allP.length], (i * 45) % 360));
+  }
+  // 最终一发
+  fireworks.push(fw(30, 0.5, 'heart', 350));
+
   fireworks.sort((a, b) => a.time - b.time);
-  return { name: '终极烟花秀', duration, fireworks };
+  return { name: '终极烟花秀', duration: 33, fireworks };
 }
 
 // ============ GameEngine ============
