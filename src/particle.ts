@@ -288,8 +288,8 @@ export class Particle {
       vx: random(-0.8, 0.8),
       vy: random(-1.5, 0.5), // 向下飘落为主
       vz: random(-0.5, 0.5),
-      life: random(0.2, 0.5),
-      maxLife: 0.5,
+      life: random(0.4, 1.0),
+      maxLife: 1.0,
       size: random(0.3, 0.8),
       hue: this.currentHue + random(-20, 20),
       saturation: 100,
@@ -307,8 +307,8 @@ export class Particle {
         vx: random(-0.3, 0.3),
         vy: random(0.2, 0.8), // 烟雾上升（正方向=向上）
         vz: random(-0.2, 0.2),
-        life: random(0.8, 1.5),
-        maxLife: 1.5,
+        life: random(1.5, 3.0),
+        maxLife: 3.0,
         size: random(1.5, 3),
         hue: 0,
         saturation: 0,

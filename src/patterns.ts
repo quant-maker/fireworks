@@ -105,8 +105,8 @@ function circlePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-15, 15), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: random(85, 100), lightness: random(55, 75),
-      size: random(1.8, 3.5), life: random(1.3, 2.5),
-      gravity: 0.04, friction: 0.975,
+      size: random(1.8, 3.5), life: random(3.0, 5.0),
+      gravity: 0.04, friction: 0.985,
       sparks: Math.random() < 0.3,
       smoke: true,
     });
@@ -133,8 +133,8 @@ function starPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-15, 15), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 80),
-      size: random(2, 3.5), life: random(1.2, 2.0),
-      gravity: 0.03, friction: 0.97,
+      size: random(2, 3.5), life: random(2.5, 4.5),
+      gravity: 0.03, friction: 0.98,
       sparks: true, smoke: true,
     });
   }
@@ -161,8 +161,8 @@ function heartPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: h + random(-8, 8), hue2: h2, hue3: (h + 30) % 360,
       colorMode: useRed ? 'gradient' : c.mode,
       saturation: 100, lightness: random(55, 75),
-      size: random(2.5, 4), life: random(1.5, 2.5),
-      gravity: 0.02, friction: 0.97,
+      size: random(2.5, 4), life: random(3.0, 5.0),
+      gravity: 0.02, friction: 0.98,
       sparks: true, smoke: true,
     });
   }
@@ -186,8 +186,8 @@ function waterfallPattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
       hue: goldHue + random(-10, 10), hue2: goldHue + 20, hue3: goldHue - 10,
       colorMode: 'gradient',
       saturation: 100, lightness: random(60, 85),
-      size: random(1.5, 3), life: random(2.5, 4.5),
-      gravity: 0.12, friction: 0.98,
+      size: random(1.5, 3), life: random(4.5, 7.0),
+      gravity: 0.12, friction: 0.985,
       trail: true, sparks: true, smoke: true,
     });
   }
@@ -212,8 +212,8 @@ function doublePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 75),
-      size: random(2, 3.5), life: random(1.0, 1.8),
-      gravity: 0.04, friction: 0.97,
+      size: random(2, 3.5), life: random(2.5, 4.0),
+      gravity: 0.04, friction: 0.98,
       sparks: true, smoke: true,
     });
   }
@@ -231,8 +231,8 @@ function doublePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: h2 + random(-10, 10), hue2: (h2 + 60) % 360, hue3: c.hue,
       colorMode: 'dual',
       saturation: 100, lightness: random(55, 70),
-      size: random(2, 3), life: random(1.5, 2.2),
-      gravity: 0.04, friction: 0.975,
+      size: random(2, 3), life: random(3.5, 5.0),
+      gravity: 0.04, friction: 0.985,
       delay: 0.3, sparks: true, smoke: true,
     });
   }
@@ -256,8 +256,8 @@ function twinklePattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-25, 25), hue2: c.hue2, hue3: c.hue3,
       colorMode: 'rainbow',
       saturation: random(80, 100), lightness: random(70, 90),
-      size: random(1.5, 4), life: random(2.5, 4.0),
-      gravity: 0.03, friction: 0.98,
+      size: random(1.5, 4), life: random(4.5, 7.0),
+      gravity: 0.03, friction: 0.985,
       twinkle: true, smoke: true,
     });
   }
@@ -288,8 +288,8 @@ function spiralPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue2: (c.hue2 + (i / count) * 60) % 360,
       colorMode: 'rainbow',
       saturation: 100, lightness: random(55, 75),
-      size: random(2, 3.5), life: random(1.5, 2.5),
-      gravity: 0.025, friction: 0.975,
+      size: random(2, 3.5), life: random(3.0, 5.0),
+      gravity: 0.025, friction: 0.985,
       sparks: true, smoke: true,
     });
   }
@@ -313,8 +313,8 @@ function chrysanthemumPattern(cx: number, cy: number, c: Colors): ParticleOption
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 80),
-      size: random(1.2, 2.5), life: random(2.5, 4.0),
-      gravity: 0.06, friction: 0.985,
+      size: random(1.2, 2.5), life: random(5.0, 8.0),
+      gravity: 0.06, friction: 0.99,
       trail: true, sparks: true, smoke: true,
     });
   }
@@ -337,8 +337,8 @@ function ringPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-10, 10), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(60, 75),
-      size: random(2.5, 4.5), life: random(0.8, 1.5),
-      gravity: 0.01, friction: 0.97,
+      size: random(2.5, 4.5), life: random(2.0, 3.5),
+      gravity: 0.01, friction: 0.98,
       smoke: true,
     });
   }
@@ -355,8 +355,8 @@ function ringPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: (c.hue + 60) % 360, hue2: c.hue2,
       colorMode: 'dual',
       saturation: 100, lightness: random(70, 90),
-      size: random(1, 2.5), life: random(0.5, 1.0),
-      gravity: 0.02, friction: 0.96,
+      size: random(1, 2.5), life: random(1.5, 2.5),
+      gravity: 0.02, friction: 0.97,
     });
   }
   addFlashBurst(particles, cx, cy, 25, c.hue);
@@ -377,8 +377,8 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
       hue: c.hue, hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(65, 80),
-      size: random(3, 5), life: random(0.4, 0.7),
-      gravity: 0.03, friction: 0.97,
+      size: random(3, 5), life: random(1.0, 1.5),
+      gravity: 0.03, friction: 0.98,
       trail: true, smoke: true,
     });
   }
@@ -401,8 +401,8 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
         hue: (c.hue + i * 20) % 360, hue2: c.hue2,
         colorMode: 'dual',
         saturation: 100, lightness: random(60, 80),
-        size: random(1.5, 2.5), life: random(1.0, 1.8),
-        gravity: 0.05, friction: 0.97,
+        size: random(1.5, 2.5), life: random(2.5, 4.0),
+        gravity: 0.05, friction: 0.98,
         delay: 0.5 + random(0, 0.2),
         sparks: true, smoke: true,
       });
@@ -428,8 +428,8 @@ function peonyPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-20, 20), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: random(90, 100), lightness: random(55, 75),
-      size: random(2, 4.5), life: random(1.5, 3.0),
-      gravity: 0.05, friction: 0.98,
+      size: random(2, 4.5), life: random(3.5, 6.0),
+      gravity: 0.05, friction: 0.985,
       trail: true, sparks: true, smoke: true,
     });
   }
@@ -454,8 +454,8 @@ function willowPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: goldHue + random(-10, 10), hue2: goldHue + 30,
       colorMode: 'gradient',
       saturation: 100, lightness: random(65, 85),
-      size: random(1.2, 2.5), life: random(3.0, 5.0),
-      gravity: 0.1, friction: 0.988,
+      size: random(1.2, 2.5), life: random(6.0, 10.0),
+      gravity: 0.1, friction: 0.992,
       trail: true, sparks: true, smoke: true,
     });
   }
@@ -479,8 +479,8 @@ function kamuroPattern(cx: number, cy: number, c: Colors): ParticleOptions[] {
       hue: c.hue + random(-5, 5), hue2: c.hue2, hue3: c.hue3,
       colorMode: c.mode,
       saturation: 100, lightness: random(70, 90),
-      size: random(1, 2), life: random(3.5, 5.5),
-      gravity: 0.08, friction: 0.99,
+      size: random(1, 2), life: random(7.0, 11.0),
+      gravity: 0.08, friction: 0.993,
       trail: true, sparks: Math.random() < 0.5, smoke: true,
     });
   }

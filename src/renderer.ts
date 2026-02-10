@@ -43,12 +43,12 @@ export class Renderer {
 
   // --- 相机控制 ---
   cameraMode: CameraMode = 'static';
-  private staticCamPos = new THREE.Vector3(0, 8, 65);
-  private staticCamTarget = new THREE.Vector3(0, 45, 0);
+  private staticCamPos = new THREE.Vector3(0, 4, 90);
+  private staticCamTarget = new THREE.Vector3(0, 35, 0);
 
   // 无人机飞行路径
   private droneTime = 0;
-  private droneSpeed = 0.15;
+  private droneSpeed = 0.10;
   private dronePath: THREE.Vector3[] = [];
   private droneLookPath: THREE.Vector3[] = [];
   private dronePathLength = 0;
@@ -92,11 +92,11 @@ export class Renderer {
   constructor() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x020010);
-    // 添加雾效增加深度感
-    this.scene.fog = new THREE.FogExp2(0x020010, 0.004);
+    // 添加雾效增加深度感（较轻的雾，保留远景可见性）
+    this.scene.fog = new THREE.FogExp2(0x020010, 0.0018);
 
     // 透视相机
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.5, 800);
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.5, 800);
     this.camera.position.copy(this.staticCamPos);
     this.camera.lookAt(this.staticCamTarget);
 
@@ -184,6 +184,10 @@ export class Renderer {
     // --- 场景元素 ---
     this.groundGroup = new THREE.Group();
     this.scene.add(this.groundGroup);
+
+    // 添加微弱环境光（帮助整体可见性）
+    const ambientLight = new THREE.AmbientLight(0x1a2a3a, 0.3);
+    this.scene.add(ambientLight);
 
     this.ponyGroup = new THREE.Group();
     this.scene.add(this.ponyGroup);
@@ -418,11 +422,11 @@ export class Renderer {
     canvas.height = size;
     const ctx = canvas.getContext('2d')!;
 
-    // 深绿色基底（夜间草原）
+    // 深绿色基底（夜间草原，但要可见）
     const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    gradient.addColorStop(0, '#0a1a0f');   // 近处稍亮
-    gradient.addColorStop(0.5, '#071208'); // 中间
-    gradient.addColorStop(1, '#040d05');   // 远处更暗
+    gradient.addColorStop(0, '#1a3520');   // 近处明显的绿
+    gradient.addColorStop(0.5, '#122a18'); // 中间
+    gradient.addColorStop(1, '#0a1f10');   // 远处稍暗
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, size, size);
 
@@ -430,8 +434,8 @@ export class Renderer {
     for (let i = 0; i < 3000; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
-      const brightness = Math.random() * 20 + 5;
-      ctx.fillStyle = `rgba(${brightness}, ${brightness + 15}, ${brightness}, 0.3)`;
+      const brightness = Math.random() * 30 + 12;
+      ctx.fillStyle = `rgba(${brightness}, ${brightness + 25}, ${brightness}, 0.4)`;
       ctx.fillRect(x, y, 2, 2);
     }
 
@@ -443,10 +447,11 @@ export class Renderer {
 
   private buildHillSilhouettes(): void {
     // 用多个半透明暗色平面创建远山效果
+    // 山丘在 Z 负方向（远离相机），相机在 z=90 面向 z=0
     const layers = [
-      { z: -120, height: 25, color: 0x0a0a20, segments: 30 },
-      { z: -100, height: 18, color: 0x080818, segments: 25 },
-      { z: -80, height: 12, color: 0x060612, segments: 20 },
+      { z: -60, height: 30, color: 0x0c0c28, segments: 30 },
+      { z: -30, height: 22, color: 0x0a0a20, segments: 25 },
+      { z: 0, height: 15, color: 0x080818, segments: 20 },
     ];
 
     for (const layer of layers) {
@@ -490,7 +495,7 @@ export class Renderer {
 
     for (let i = 0; i < grassCount; i++) {
       const x = (Math.random() - 0.5) * 120;
-      const z = Math.random() * 50 + 10; // 在相机前方
+      const z = Math.random() * 40 + 55; // 在相机前方 (相机在 z=90)
       const h = Math.random() * 1.5 + 0.5;
       const w = Math.random() * 0.3 + 0.1;
 
@@ -499,7 +504,7 @@ export class Renderer {
       vertices.push(x + w, 0, z);
       vertices.push(x + (Math.random() - 0.5) * 0.3, h, z);
 
-      const g = 0.03 + Math.random() * 0.05;
+      const g = 0.05 + Math.random() * 0.07;
       for (let j = 0; j < 3; j++) {
         colors.push(g * 0.7, g, g * 0.5);
       }
@@ -555,8 +560,8 @@ export class Renderer {
       this.ponyGroup.remove(this.ponyGroup.children[0]);
     }
 
-    // 小马位置：草地上，稍微偏右前方
-    const px = 5, py = 0, pz = 40;
+    // 小马位置：草地上，稍微偏右前方（相机在 z=90 看向 z=0）
+    const px = 8, py = 0, pz = 70;
     this.ponyGroup.position.set(px, py, pz);
 
     // ---- 身体 (椭球) ----
@@ -770,30 +775,33 @@ export class Renderer {
   // ============================================================
 
   private generateDronePath(): void {
-    // 生成一条环绕烟花区域的3D路径
-    // 路径是一个倾斜的椭圆轨道 + 上下波动
+    // 无人机穿梭路径：在烟花爆炸区域 (Y=40-90, X=-60~60, Z=-25~25) 内
+    // 像 FPV 无人机一样穿梭在粒子云中
     this.dronePath = [];
     this.droneLookPath = [];
-    const segments = 200;
+    const segments = 300;
 
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
-      const angle = t * Math.PI * 2;
+      const angle = t * Math.PI * 4; // 两圈
 
-      // 主轨道：椭圆形围绕中心
-      const rx = 50 + Math.sin(angle * 3) * 15;
-      const rz = 40 + Math.cos(angle * 2) * 10;
-      const x = Math.cos(angle) * rx;
-      const z = Math.sin(angle) * rz;
-      // 高度：在烟花之间穿梭
-      const y = 35 + Math.sin(angle * 2) * 20 + Math.sin(angle * 5) * 8;
+      // 在烟花区域内的紧密穿梭路径
+      // X: 大幅左右摆动穿过烟花区
+      const x = Math.sin(angle) * 40 + Math.sin(angle * 2.7) * 15;
+      // Y: 在爆炸高度区域 (40-85) 上下穿梭
+      const y = 62 + Math.sin(angle * 1.3) * 18 + Math.cos(angle * 3.1) * 8;
+      // Z: 前后穿梭（烟花 z 分布在 -30~30）
+      const z = Math.sin(angle * 1.7) * 20 + Math.cos(angle * 2.3) * 8;
 
       this.dronePath.push(new THREE.Vector3(x, y, z));
 
-      // 看向点：稍微偏向中心和上方
-      const lookX = x * 0.2 + Math.sin(angle + 1) * 10;
-      const lookY = y + 15 + Math.sin(angle * 1.5) * 10;
-      const lookZ = z * 0.2 + Math.cos(angle + 1) * 10;
+      // 看向前进方向的前方（下一段路径的方向）
+      // 加上轻微向前和向爆炸中心的偏移
+      const lookAheadT = ((i + 15) / segments) % 1.0;
+      const lookAngle = lookAheadT * Math.PI * 4;
+      const lookX = Math.sin(lookAngle) * 40 + Math.sin(lookAngle * 2.7) * 15;
+      const lookY = 62 + Math.sin(lookAngle * 1.3) * 18 + Math.cos(lookAngle * 3.1) * 8;
+      const lookZ = Math.sin(lookAngle * 1.7) * 20 + Math.cos(lookAngle * 2.3) * 8;
       this.droneLookPath.push(new THREE.Vector3(lookX, lookY, lookZ));
     }
 
@@ -825,8 +833,17 @@ export class Renderer {
     if (mode === 'static') {
       this.camera.position.copy(this.staticCamPos);
       this.camera.lookAt(this.staticCamTarget);
+      this.camera.fov = 70;
+      this.camera.updateProjectionMatrix();
+      // 恢复雾效
+      this.scene.fog = new THREE.FogExp2(0x020010, 0.0018);
     } else {
       this.droneTime = 0;
+      // 无人机模式用更宽的 FOV 获得沉浸感
+      this.camera.fov = 90;
+      this.camera.updateProjectionMatrix();
+      // 无人机模式减少雾效（近距离看粒子）
+      this.scene.fog = new THREE.FogExp2(0x020010, 0.0008);
     }
   }
 

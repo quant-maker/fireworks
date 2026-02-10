@@ -245,6 +245,7 @@ function switchToState(state: GameState): void {
   // 切换状态时重置无人机相机（freeplay 中会单独处理）
   if (state !== 'freeplay') {
     renderer.setCameraMode('static');
+    autoLauncher.fastMode = false;
   }
 
   switch (state) {
@@ -297,6 +298,7 @@ function switchToState(state: GameState): void {
       renderer.setCameraMode('static');
       btnDrone.classList.remove('active');
       btnDrone.textContent = '无人机';
+      autoLauncher.fastMode = false;
       break;
   }
 }
@@ -613,10 +615,18 @@ btnDrone.addEventListener('click', (e) => {
     renderer.setCameraMode('static');
     btnDrone.classList.remove('active');
     btnDrone.textContent = '无人机';
+    autoLauncher.fastMode = false;
   } else {
     renderer.setCameraMode('drone');
     btnDrone.classList.add('active');
     btnDrone.textContent = '无人机: 开';
+    // 无人机模式下加速发射，确保有足够粒子穿梭
+    autoLauncher.fastMode = true;
+    if (!autoLauncher.enabled) {
+      autoLauncher.setEnabled(true);
+      btnAuto.classList.add('active');
+      btnAuto.textContent = '自动: 开';
+    }
   }
 });
 

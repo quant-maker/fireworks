@@ -6,16 +6,23 @@ import { random, randomInt } from './utils';
 
 export class AutoLauncher {
   enabled = false;
+  /** 快速模式：无人机穿梭时更频繁发射 */
+  fastMode = false;
   private timer = 0;
   private interval: number;
   private minInterval = 0.3;
   private maxInterval = 1.2;
+  private fastMinInterval = 0.15;
+  private fastMaxInterval = 0.5;
 
   constructor() {
     this.interval = this.randomInterval();
   }
 
   private randomInterval(): number {
+    if (this.fastMode) {
+      return random(this.fastMinInterval, this.fastMaxInterval);
+    }
     return random(this.minInterval, this.maxInterval);
   }
 
