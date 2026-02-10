@@ -122,7 +122,7 @@ export class Particle {
     this.currentHue = opts.hue;
     this.saturation = opts.saturation ?? 100;
     this.lightness = opts.lightness ?? 60;
-    this.size = opts.size ?? 2.5;
+    this.size = opts.size ?? 1.2;
     this.life = opts.life ?? 1.5;
     this.maxLife = this.life;
     this.gravity = opts.gravity ?? 0.06;
@@ -189,11 +189,11 @@ export class Particle {
       }
     }
 
-    // 物理
+    // 物理 (世界坐标: Y轴朝上, 重力向下为负)
     this.vx *= this.friction;
     this.vy *= this.friction;
     this.vz *= this.friction;
-    this.vy += this.gravity;
+    this.vy -= this.gravity; // gravity 值为正，但方向向下
     this.x += this.vx;
     this.y += this.vy;
     this.z += this.vz;
@@ -286,11 +286,11 @@ export class Particle {
       y: this.y,
       z: this.z,
       vx: random(-0.8, 0.8),
-      vy: random(-0.5, 1.5),
+      vy: random(-1.5, 0.5), // 向下飘落为主
       vz: random(-0.5, 0.5),
       life: random(0.2, 0.5),
       maxLife: 0.5,
-      size: random(0.5, 1.2),
+      size: random(0.3, 0.8),
       hue: this.currentHue + random(-20, 20),
       saturation: 100,
       lightness: random(70, 95),
@@ -301,15 +301,15 @@ export class Particle {
   private emitSmoke(): void {
     for (let i = 0; i < 2; i++) {
       this.pendingSparks.push({
-        x: this.x + random(-2, 2),
-        y: this.y + random(-2, 2),
-        z: this.z + random(-1, 1),
+        x: this.x + random(-1, 1),
+        y: this.y + random(-1, 1),
+        z: this.z + random(-0.5, 0.5),
         vx: random(-0.3, 0.3),
-        vy: random(-0.8, -0.2),
+        vy: random(0.2, 0.8), // 烟雾上升（正方向=向上）
         vz: random(-0.2, 0.2),
         life: random(0.8, 1.5),
         maxLife: 1.5,
-        size: random(3, 6),
+        size: random(1.5, 3),
         hue: 0,
         saturation: 0,
         lightness: 50,

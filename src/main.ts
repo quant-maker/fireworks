@@ -20,7 +20,7 @@ import type { PatternName } from './patterns';
 import { GameEngine } from './game';
 import type { GameState, HitGrade } from './game';
 import { FREE_SHOW_NAME } from './game';
-import { Renderer } from './renderer';
+import { Renderer, screenXToWorld, WORLD } from './renderer';
 
 // ============================================================
 // Three.js 渲染器初始化
@@ -111,6 +111,7 @@ const floatBack = document.getElementById('float-back') as HTMLDivElement;
 const freeControls = document.getElementById('free-controls') as HTMLDivElement;
 const btnAuto = document.getElementById('btn-auto') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
+const btnDrone = document.getElementById('btn-drone') as HTMLButtonElement;
 const textInput = document.getElementById('text-input') as HTMLInputElement;
 const btnText = document.getElementById('btn-text') as HTMLButtonElement;
 const btnMenu = document.getElementById('btn-menu') as HTMLButtonElement;
@@ -174,14 +175,15 @@ function hideAllOverlays(): void {
 // 发射烟花
 // ============================================================
 
-function launchFirework(x: number, pattern?: PatternName, hue?: number): void {
+function launchFirework(worldX: number, pattern?: PatternName, hue?: number): void {
   ensureAudio();
   playFullSequence();
 
+  // 触发小马点火动画
+  renderer.triggerPonyLight();
+
   const fw = new Firework({
-    startX: x,
-    canvasWidth: width,
-    canvasHeight: height,
+    startX: worldX,
     pattern: pattern ?? randomPattern(),
     hue,
   });
@@ -205,12 +207,13 @@ function launchTextFirework(text: string): void {
   ensureAudio();
   playFullSequence();
 
-  const particles = textToParticles(text, width, height);
+  // 触发小马点火动画
+  renderer.triggerPonyLight();
+
+  const particles = textToParticles(text);
   const fw = new Firework({
-    startX: width / 2,
-    targetY: height * 0.3,
-    canvasWidth: width,
-    canvasHeight: height,
+    startX: 0, // 居中发射
+    targetY: 60, // 文字烟花爆炸高度
     customParticles: particles,
   });
 
@@ -228,7 +231,9 @@ function launchTextFirework(text: string): void {
 
 // 连接游戏引擎烟花发射回调
 game.onFirework = (x: number, pattern: PatternName, hue?: number) => {
-  launchFirework(x * width, pattern, hue);
+  // x is normalized 0~1, convert to world X
+  const worldX = (x - 0.5) * WORLD.HALF_W * 2;
+  launchFirework(worldX, pattern, hue);
 };
 
 // ============================================================
@@ -237,6 +242,10 @@ game.onFirework = (x: number, pattern: PatternName, hue?: number) => {
 
 function switchToState(state: GameState): void {
   hideAllOverlays();
+  // 切换状态时重置无人机相机（freeplay 中会单独处理）
+  if (state !== 'freeplay') {
+    renderer.setCameraMode('static');
+  }
 
   switch (state) {
     case 'menu':
@@ -284,6 +293,10 @@ function switchToState(state: GameState): void {
       autoLauncher.setEnabled(true);
       btnAuto.classList.add('active');
       btnAuto.textContent = '自动: 开';
+      // 重置无人机状态
+      renderer.setCameraMode('static');
+      btnDrone.classList.remove('active');
+      btnDrone.textContent = '无人机';
       break;
   }
 }
@@ -593,6 +606,20 @@ btnSound.addEventListener('click', (e) => {
 });
 btnSound.classList.add('active');
 
+btnDrone.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isDrone = renderer.cameraMode === 'drone';
+  if (isDrone) {
+    renderer.setCameraMode('static');
+    btnDrone.classList.remove('active');
+    btnDrone.textContent = '无人机';
+  } else {
+    renderer.setCameraMode('drone');
+    btnDrone.classList.add('active');
+    btnDrone.textContent = '无人机: 开';
+  }
+});
+
 btnText.addEventListener('click', (e) => {
   e.stopPropagation();
   const text = textInput.value.trim();
@@ -678,6 +705,8 @@ function updateFullscreenLabel(): void {
 // ============================================================
 
 function handleGameTap(clientX: number): void {
+  const worldX = screenXToWorld(clientX, width);
+
   if (game.state === 'playing') {
     const now = performance.now();
     const result = game.hit(now);
@@ -696,17 +725,17 @@ function handleGameTap(clientX: number): void {
       }
 
       // 每次点击都发射烟花，让小朋友开心
-      launchFirework(clientX);
+      launchFirework(worldX);
     } else {
       // 太早了 - 给予反馈，但也发射一个烟花
       showEarlyFeedback();
-      launchFirework(clientX);
+      launchFirework(worldX);
     }
 
     // 第一次点击后隐藏提示
     beatHint.classList.add('hidden');
   } else if (game.state === 'freeplay') {
-    launchFirework(clientX);
+    launchFirework(worldX);
   }
 }
 
@@ -778,7 +807,9 @@ function animate(currentTime: number): void {
 
   // 自动发射（菜单背景或自由模式）
   if (autoLauncher.update(dt)) {
-    launchFirework(autoLauncher.getRandomX(width));
+    // Convert screen-pixel random X to world X
+    const screenX = autoLauncher.getRandomX(width);
+    launchFirework(screenXToWorld(screenX, width));
   }
 
   // ============================================================
@@ -804,7 +835,7 @@ function animate(currentTime: number): void {
   renderer.endRockets();
 
   // 渲染
-  renderer.render(time);
+  renderer.render(time, dt);
 }
 
 // ============================================================

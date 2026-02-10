@@ -1,39 +1,36 @@
 // ============================================================
-// textFirework.ts - 文字烟花 (3D 版)
+// textFirework.ts - 文字烟花 (3D 世界坐标版)
 // ============================================================
 
 import type { ParticleOptions } from './particle';
 import { random, randomHue } from './utils';
 
 /**
- * 将文字转换为粒子目标坐标
+ * 将文字转换为粒子目标坐标（世界空间）
  * 使用离屏 Canvas 渲染文字，采样像素点
- * 单行显示，自动缩放字号铺满屏幕宽度
- * 粒子带有 z 轴随机速度，产生 3D 扩散效果后收回
+ * 然后映射到世界坐标空间
  */
 export function textToParticles(
   text: string,
-  canvasWidth: number,
-  canvasHeight: number
 ): ParticleOptions[] {
-  // 创建离屏 Canvas
+  // 使用固定尺寸的离屏 Canvas 来采样文字
+  const sampleW = 400;
+  const sampleH = 200;
   const offscreen = document.createElement('canvas');
-  offscreen.width = canvasWidth;
-  offscreen.height = canvasHeight;
+  offscreen.width = sampleW;
+  offscreen.height = sampleH;
 
   const octx = offscreen.getContext('2d')!;
-  octx.clearRect(0, 0, offscreen.width, offscreen.height);
+  octx.clearRect(0, 0, sampleW, sampleH);
 
   const fontFamily = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
-  const usableWidth = canvasWidth * 0.9; // 留 10% 边距
 
-  // 先用基准字号测量文字实际宽度，再按比例缩放铺满屏幕
+  // 先用基准字号测量文字实际宽度，再按比例缩放铺满
   const testSize = 100;
   octx.font = `bold ${testSize}px ${fontFamily}`;
   const measuredWidth = octx.measureText(text).width;
+  const usableWidth = sampleW * 0.9;
   let fontSize = Math.floor((usableWidth / measuredWidth) * testSize);
-
-  // 保底最小 40px
   fontSize = Math.max(fontSize, 40);
 
   // 绘制文字
@@ -41,19 +38,18 @@ export function textToParticles(
   octx.textAlign = 'center';
   octx.textBaseline = 'middle';
   octx.fillStyle = '#fff';
-  octx.fillText(text, canvasWidth / 2, canvasHeight * 0.3);
+  octx.fillText(text, sampleW / 2, sampleH / 2);
 
   // 采样像素
-  const imageData = octx.getImageData(0, 0, offscreen.width, offscreen.height);
+  const imageData = octx.getImageData(0, 0, sampleW, sampleH);
   const pixels = imageData.data;
   const points: { x: number; y: number }[] = [];
 
-  // 每隔 step 像素采样一个点
   const step = Math.max(3, Math.floor(fontSize / 20));
 
-  for (let y = 0; y < offscreen.height; y += step) {
-    for (let x = 0; x < offscreen.width; x += step) {
-      const idx = (y * offscreen.width + x) * 4;
+  for (let y = 0; y < sampleH; y += step) {
+    for (let x = 0; x < sampleW; x += step) {
+      const idx = (y * sampleW + x) * 4;
       if (pixels[idx + 3] > 128) {
         points.push({ x, y });
       }
@@ -64,16 +60,25 @@ export function textToParticles(
   const maxPoints = 600;
   let selectedPoints = points;
   if (points.length > maxPoints) {
-    selectedPoints = [];
     const shuffled = [...points].sort(() => Math.random() - 0.5);
     selectedPoints = shuffled.slice(0, maxPoints);
   }
 
-  // 生成粒子参数，初始位置集中，目标位置为文字像素点
+  // 将像素坐标映射到世界坐标
+  // 文字在世界空间中居中显示，宽度约60单位，高度约30单位
+  // 中心位于 (0, 60) 左右（空中）
+  const worldW = 60;
+  const worldH = 30;
+  const worldCenterY = 60; // 文字显示在天空中部
+
   const hue = randomHue();
   const particles: ParticleOptions[] = [];
 
   for (const pt of selectedPoints) {
+    // 将采样像素 (0~sampleW, 0~sampleH) 映射到世界坐标
+    const targetX = ((pt.x / sampleW) - 0.5) * worldW; // 居中
+    const targetY = worldCenterY + ((0.5 - pt.y / sampleH)) * worldH; // Y轴翻转并偏移
+
     const angle = random(0, Math.PI * 2);
     const speed = random(2, 8);
     particles.push({
@@ -85,12 +90,12 @@ export function textToParticles(
       hue: hue + random(-30, 30),
       saturation: 100,
       lightness: random(60, 80),
-      size: random(2, 3.5),
+      size: random(1, 2),
       life: random(3.5, 5.0),
       gravity: 0.03,
       friction: 0.98,
-      targetX: pt.x,
-      targetY: pt.y,
+      targetX: targetX,
+      targetY: targetY,
     });
   }
 

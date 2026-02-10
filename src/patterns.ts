@@ -386,8 +386,8 @@ function crossettePattern(cx: number, cy: number, c: Colors): ParticleOptions[] 
   for (let i = 0; i < primaryCount; i++) {
     const angle = (Math.PI * 2 * i) / primaryCount;
     const baseDist = 5;
-    const bx = cx + Math.cos(angle) * baseDist * 12;
-    const by = cy + Math.sin(angle) * baseDist * 12;
+    const bx = cx + Math.cos(angle) * baseDist * 6;
+    const by = cy + Math.sin(angle) * baseDist * 6;
     const subCount = 12;
     for (let j = 0; j < subCount; j++) {
       const subTheta = (Math.PI * 2 * j) / subCount + random(-0.2, 0.2);

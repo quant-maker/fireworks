@@ -1,5 +1,5 @@
 // ============================================================
-// firework.ts - 3D 烟花类：火花飞溅、烟雾、发射体火花
+// firework.ts - 3D 烟花类：世界坐标系 (Y轴朝上, 地面Y=0)
 // ============================================================
 
 import { Particle } from './particle';
@@ -10,10 +10,10 @@ import { random, randomHue } from './utils';
 import { Renderer, hslToRgb } from './renderer';
 
 export interface FireworkOptions {
+  /** 发射位置 X（世界坐标，范围约 -80~80） */
   startX: number;
+  /** 爆炸目标高度 Y（世界坐标，范围约 40~90） */
   targetY?: number;
-  canvasWidth: number;
-  canvasHeight: number;
   pattern?: PatternName;
   hue?: number;
   customParticles?: ParticleOptions[];
@@ -23,7 +23,7 @@ export class Firework {
   rocketX: number;
   rocketY: number;
   rocketZ: number;
-  rocketVy: number;
+  rocketVy: number;   // 正值=向上
   targetY: number;
   rocketHue: number;
   rocketTrail: { x: number; y: number; z: number; alpha: number }[] = [];
@@ -37,20 +37,16 @@ export class Firework {
   sparks: SparkData[] = [];
 
   done = false;
-  canvasWidth: number;
-  canvasHeight: number;
 
   // 发射体火花粒子
   private rocketSparks: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; hue: number }[] = [];
 
   constructor(opts: FireworkOptions) {
-    this.canvasWidth = opts.canvasWidth;
-    this.canvasHeight = opts.canvasHeight;
     this.rocketX = opts.startX;
-    this.rocketY = opts.canvasHeight;
+    this.rocketY = 0; // 从地面发射
     this.rocketZ = random(-30, 30); // 随机深度
-    this.targetY = opts.targetY ?? random(opts.canvasHeight * 0.08, opts.canvasHeight * 0.38);
-    this.rocketVy = -(random(11, 15));
+    this.targetY = opts.targetY ?? random(40, 90); // 世界空间目标高度
+    this.rocketVy = random(3.5, 5.5); // 正值=向上
     this.rocketHue = opts.hue ?? randomHue();
     this.pattern = opts.pattern ?? randomPattern();
     this.customParticles = opts.customParticles;
@@ -66,17 +62,17 @@ export class Firework {
         this.rocketTrail.shift();
       }
 
-      // 发射体火花
+      // 发射体火花（向下飘落）
       for (let i = 0; i < 4; i++) {
         this.rocketSparks.push({
-          x: this.rocketX + random(-2, 2),
-          y: this.rocketY + random(0, 4),
-          z: this.rocketZ + random(-3, 3),
-          vx: random(-1.5, 1.5),
-          vy: random(1, 4),
-          vz: random(-0.5, 0.5),
+          x: this.rocketX + random(-0.5, 0.5),
+          y: this.rocketY + random(-1, 0),
+          z: this.rocketZ + random(-0.8, 0.8),
+          vx: random(-0.4, 0.4),
+          vy: random(-1.2, -0.2), // 向下飘落
+          vz: random(-0.15, 0.15),
           life: random(0.2, 0.5),
-          size: random(0.8, 2),
+          size: random(0.3, 0.8),
           hue: this.rocketHue + random(-30, 30),
         });
       }
@@ -87,18 +83,20 @@ export class Firework {
         sp.x += sp.vx;
         sp.y += sp.vy;
         sp.z += sp.vz;
-        sp.vy += 0.05;
+        sp.vy -= 0.02; // 重力向下
         sp.life -= dt;
         if (sp.life <= 0) {
           this.rocketSparks.splice(i, 1);
         }
       }
 
-      this.rocketX += random(-0.5, 0.5);
+      // 火箭微微摇晃
+      this.rocketX += random(-0.15, 0.15);
       this.rocketY += this.rocketVy;
-      this.rocketVy += 0.07;
+      this.rocketVy -= 0.025; // 重力减速（负方向=减小向上速度）
 
-      if (this.rocketY <= this.targetY || this.rocketVy >= -1) {
+      // 到达目标高度或速度接近零时爆炸
+      if (this.rocketY >= this.targetY || this.rocketVy <= 0.3) {
         this.explode();
       }
     } else {
@@ -125,10 +123,10 @@ export class Firework {
         sp.y += sp.vy;
         sp.z += sp.vz;
         if (sp.isSmoke) {
-          sp.vy -= 0.01; // 烟雾上升
+          sp.vy += 0.01; // 烟雾上升（正方向=向上）
           sp.size += 0.03; // 扩散
         } else {
-          sp.vy += 0.05; // 火星下落
+          sp.vy -= 0.05; // 火星下落（负方向=向下）
         }
         sp.life -= dt;
         if (sp.life <= 0) {
@@ -177,7 +175,7 @@ export class Firework {
           const point = this.rocketTrail[i];
           const ratio = (i + 1) / this.rocketTrail.length;
           const alpha = ratio * 0.7;
-          const size = ratio * 3;
+          const size = ratio * 1.2;
           const [r, g, b] = hslToRgb(this.rocketHue, 80, 70 + ratio * 20);
           renderer.addRocket(point.x, point.y, point.z, size, alpha, r, g, b);
         }
@@ -192,15 +190,15 @@ export class Firework {
 
       // 发射体本体
       const [r1, g1, b1] = hslToRgb(this.rocketHue, 50, 95);
-      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ, 3.5, 1.0, r1, g1, b1);
+      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ, 1.5, 1.0, r1, g1, b1);
 
       // 中等光晕
       const [r2, g2, b2] = hslToRgb(this.rocketHue, 80, 80);
-      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ - 0.1, 8, 0.4, r2, g2, b2);
+      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ - 0.1, 3, 0.4, r2, g2, b2);
 
       // 大光晕
       const [r3, g3, b3] = hslToRgb(this.rocketHue, 80, 70);
-      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ - 0.2, 15, 0.12, r3, g3, b3);
+      renderer.addRocket(this.rocketX, this.rocketY, this.rocketZ - 0.2, 5, 0.12, r3, g3, b3);
     } else {
       // 子火星和烟雾（先提交，在粒子底下）
       for (const sp of this.sparks) {
@@ -238,13 +236,13 @@ export class Firework {
         renderer.addParticle(p.x, p.y, p.z, p.size, p.alpha, r, g, b);
 
         // 内核亮点
-        if (p.alpha > 0.4 && p.size > 1) {
+        if (p.alpha > 0.4 && p.size > 0.5) {
           const [ri, gi, bi] = hslToRgb(h, Math.max(0, s - 40), Math.min(100, l + 30));
           renderer.addParticle(p.x, p.y, p.z + 0.1, p.size * 0.4, p.alpha * 0.9, ri, gi, bi);
         }
 
         // 外层光晕
-        if (p.alpha > 0.2 && p.size > 1.2) {
+        if (p.alpha > 0.2 && p.size > 0.6) {
           renderer.addGlow(p.x, p.y, p.z, p.size * 3, p.alpha * 0.08, r, g, b);
           renderer.addGlow(p.x, p.y, p.z - 0.1, p.size * 5, p.alpha * 0.03, r, g, b);
         }
